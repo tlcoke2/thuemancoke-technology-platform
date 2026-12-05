@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import http.client
 import ipaddress
+import re
 import socket
 import ssl
 import threading
@@ -237,6 +238,22 @@ def _fetch(url: str) -> tuple[int, dict[str, str], str | None, dict]:
         conn.close()
 
 
+HSTS_RECOMMENDED = 15_552_000  # 180 days
+
+
+def _hsts_result(value: str, why: str, weight: int) -> tuple[bool | None, str, int]:
+    """max-age=0 tells browsers to forget HSTS, so it is a failure, not a pass.
+    A short max-age is a partial pass (passed=None renders as a warning)."""
+    match = re.search(r"max-age\s*=\s*\"?(\d+)", value, re.I)
+    age = int(match.group(1)) if match else 0
+    if age <= 0:
+        return False, "HSTS is switched off (max-age=0 or missing). Set a max-age of at least 6 months.", 0
+    if age < HSTS_RECOMMENDED:
+        days = age // 86400
+        return None, f"max-age is only {days} day(s). Raise it to at least 6 months (15552000).", weight // 2
+    return True, why, weight
+
+
 def scan_website(raw: str) -> dict:
     url = normalise_target(raw)
     redirects: list[str] = []
@@ -269,7 +286,10 @@ def scan_website(raw: str) -> dict:
         present = key in headers
         if key == "x-frame-options" and not present:
             present = "frame-ancestors" in headers.get("content-security-policy", "")
-        if present:
+        if key == "strict-transport-security" and present:
+            present, why, earned = _hsts_result(headers[key], why, weight)
+            score += earned
+        elif present:
             score += weight
         checks.append({"id": key, "label": label, "passed": present, "why": why,
                        "value": headers.get(key, "")[:300]})
