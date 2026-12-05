@@ -2,6 +2,8 @@
 <html lang="en-GB">
   <head>
     <meta charset="UTF-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; form-action 'self'; base-uri 'self'; object-src 'none'; upgrade-insecure-requests" />
+<meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noindex,follow" />
     <meta name="theme-color" content="#071827" />
@@ -42,7 +44,7 @@
         <a class="back" href="./">← Back to website</a>
         <article>
           <h1>Privacy Notice</h1>
-          <p class="updated">Effective: October 2026</p>
+          <p class="updated">Effective: December 2026</p>
           <p>This notice explains how Thueman Coke Limited handles information submitted through this website.</p>
 
           <h2>Information we collect</h2>
@@ -65,13 +67,17 @@
           <h2>Your choices</h2>
           <p>You can ask about personal information you have submitted through this website, request correction where appropriate, or ask us to review whether it should continue to be retained.</p>
 
+          <h2 id="security-lab">Security Lab tools</h2>
+          <p>The free Security Lab on our home page runs as follows. <strong>Website scan:</strong> the address you enter is sent to our API, which reads only the public security headers of that site; we do not store scan results. <strong>Email spoofing check:</strong> your browser looks up public DNS records directly through Cloudflare's DNS-over-HTTPS service. <strong>Password exposure check:</strong> your browser hashes the password locally and sends only the first five characters of the hash to the Have I Been Pwned Pwned Passwords service, so the password itself never leaves your device and is never sent to us.</p>
+          <p>Requests to our API are rate limited per network address to prevent abuse. Network addresses are held only in short-lived memory for that purpose.</p>
+
           <h2 id="cookies">Cookies and browser storage</h2>
           <p>We use essential browser storage to remember choices such as your cookie preference and to support core website functions. Optional analytics or marketing cookies should only be used after you choose to accept them. If you decline optional cookies, the core website and enquiry functions remain available.</p>
           <p>You can review your choice at any time by using the <button class="tcl-cookie-settings" type="button" data-open-cookie-settings>Cookie settings</button> control.</p>
 
           <h2>Contact</h2>
           <p>For privacy or website enquiries, contact <a href="mailto:tlcoke@hotmail.com">tlcoke@hotmail.com</a>.</p>
-          <p>UK: <a href="tel:+447780388507">07780 388507</a> · <a href="https://wa.me/447780388507">WhatsApp UK</a><br />Jamaica: <a href="tel:+18762914054">+1 876 291 4054</a> · <a href="https://wa.me/18762914054">WhatsApp Jamaica</a></p>
+          <p>UK: <a href="tel:+447780388507">07780 388507</a> · <a rel="noopener" href="https://wa.me/447780388507">WhatsApp UK</a><br />Jamaica: <a href="tel:+18762914054">+1 876 291 4054</a> · <a rel="noopener" href="https://wa.me/18762914054">WhatsApp Jamaica</a></p>
         </article>
       </div>
     </main>

@@ -19,3 +19,6 @@ Thumbs.db
 
 # Local development databases
 backend/*.db
+
+# Prerender build output
+frontend/dist-ssr/
