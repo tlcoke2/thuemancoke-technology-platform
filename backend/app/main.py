@@ -3,7 +3,7 @@ import smtplib
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
 
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -22,6 +22,15 @@ from .schemas import (
     SalesLeadResponse,
     SalesLeadUpdate,
 )
+from .security import (
+    ScanError,
+    SecurityHeadersMiddleware,
+    client_ip,
+    limiter,
+    rate_limit,
+    scan_website,
+    single_line,
+)
 from .settings import get_settings
 
 settings = get_settings()
@@ -32,7 +41,10 @@ app = FastAPI(
     version="1.0.0",
     docs_url="/docs" if settings.app_env != "production" else None,
     redoc_url=None,
+    openapi_url="/openapi.json" if settings.app_env != "production" else None,
 )
+
+app.add_middleware(SecurityHeadersMiddleware)
 
 app.add_middleware(
     CORSMiddleware,
@@ -40,6 +52,7 @@ app.add_middleware(
     allow_credentials=False,
     allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
     allow_headers=["Content-Type", "X-Admin-Key"],
+    max_age=600,
 )
 
 @app.get("/")
@@ -67,7 +80,7 @@ def send_notification(lead: ContactLead) -> None:
         return
 
     msg = EmailMessage()
-    msg["Subject"] = f"New TCL website enquiry — {lead.name}"
+    msg["Subject"] = f"New TCL website enquiry — {single_line(lead.name, 120)}"
     msg["From"] = settings.from_email or settings.smtp_username
     msg["To"] = settings.contact_to_email
     msg["Reply-To"] = lead.email
@@ -94,7 +107,12 @@ def send_notification(lead: ContactLead) -> None:
             smtp.send_message(msg)
 
 
-@app.post("/api/contact", response_model=ContactResponse, status_code=201)
+@app.post(
+    "/api/contact",
+    response_model=ContactResponse,
+    status_code=201,
+    dependencies=[Depends(rate_limit("contact", 5, 600)), Depends(rate_limit("contact-day", 20, 86400))],
+)
 def create_contact(payload: ContactCreate, db: Session = Depends(get_db)):
     if payload.website:
         return ContactResponse(ok=True, id=0, message="Your enquiry has been received.")
@@ -137,11 +155,40 @@ STAGE_PROBABILITY = {
 }
 
 
-def require_crm_key(x_admin_key: str | None = Header(default=None)) -> None:
+CRM_FAIL_LIMIT = 8
+CRM_FAIL_WINDOW = 900
+
+
+def require_crm_key(request: Request, x_admin_key: str | None = Header(default=None)) -> None:
     if not settings.crm_admin_key:
         raise HTTPException(status_code=503, detail="CRM is not configured.")
-    if not x_admin_key or not secrets.compare_digest(x_admin_key, settings.crm_admin_key):
+    fail_key = f"crm-fail:{client_ip(request)}"
+    if limiter.count(fail_key, CRM_FAIL_WINDOW) >= CRM_FAIL_LIMIT:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many failed attempts. Try again later.",
+            headers={"Retry-After": str(CRM_FAIL_WINDOW)},
+        )
+    if not x_admin_key or not secrets.compare_digest(
+        x_admin_key.encode("utf-8"), settings.crm_admin_key.encode("utf-8")
+    ):
+        try:
+            limiter.check(fail_key, CRM_FAIL_LIMIT + 1, CRM_FAIL_WINDOW)
+        except HTTPException:
+            pass
         raise HTTPException(status_code=401, detail="Invalid CRM credentials.")
+
+
+@app.get("/api/security/scan", dependencies=[Depends(rate_limit("scan", 10, 3600))])
+def security_scan(url: str):
+    """Public Security Lab demo: grade a website's HTTPS and security headers.
+    Outbound requests are restricted to public IPs on ports 80/443."""
+    if len(url) > 300:
+        raise HTTPException(status_code=400, detail="Address is too long.")
+    try:
+        return scan_website(url)
+    except ScanError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.get("/api/crm/leads", response_model=list[SalesLeadResponse], dependencies=[Depends(require_crm_key)])

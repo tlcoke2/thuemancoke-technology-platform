@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
   CheckCircle2,
@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { sectors, services, solutionMap } from "./data";
+import { BuildOps, CyberDefence, Faq, SecurityLab, TrustPanel } from "./sections";
 
 const API_URL = (import.meta.env.VITE_API_URL || "https://api.thuemancokelimited.com").replace(/\/$/, "");
 
@@ -60,9 +61,10 @@ function Navbar() {
   const [open, setOpen] = useState(false);
   const links = [
     ["Services", "#services"],
-    ["Expertise", "#expertise"],
+    ["Cyber Defence", "#cyber-defence"],
+    ["Security Lab", "#security-lab"],
+    ["Software", "#devsecops"],
     ["About", "#about"],
-    ["Approach", "#approach"],
     ["Contact", "#contact"],
   ];
 
@@ -95,19 +97,20 @@ function Hero() {
       <div className="hero-grid container">
         <div className="hero-copy">
           <div className="eyebrow"><Sparkles size={16} /> Technology engineered around your business</div>
-          <h1>Build smarter.<span> Operate stronger.</span><br />Scale with confidence.</h1>
+          <h1>Build smarter.<span> Defend stronger.</span><br />Scale with confidence.</h1>
           <p className="hero-lead">
-            AI, digital platforms, data, infrastructure and healthcare technology delivered with more than
-            35 years of international IT experience across the UK, Europe, USA and Caribbean.
+            Cybersecurity, dark-web threat monitoring, secure software development, AI, cloud and healthcare
+            technology, delivered with more than 35 years of international IT experience across the UK, Europe,
+            USA and the Caribbean.
           </p>
           <div className="hero-actions">
-            <a className="btn" href="#contact">Discuss your project <ArrowRight size={18} /></a>
-            <a className="btn btn-ghost" href="#services">Explore solutions</a>
+            <a className="btn" href="#security-lab">Run a free security check <ArrowRight size={18} /></a>
+            <a className="btn btn-ghost" href="#contact">Discuss your project</a>
           </div>
           <div className="proof-row">
             <div><strong>35+</strong><span>Years global IT experience</span></div>
             <div><strong>4</strong><span>International regions</span></div>
-            <div><strong>AI-first</strong><span>Modern technology delivery</span></div>
+            <div><strong>Secure-by-design</strong><span>DevSecOps software delivery</span></div>
           </div>
         </div>
 
@@ -117,12 +120,12 @@ function Hero() {
           <div className="tech-card">
             <div className="tech-card-heading"><ServerCog size={22} /><span>Enterprise Technology Fabric</span></div>
             <div className="architecture">
-              <span>AI</span><i></i><span>Applications</span><i></i><span>Data</span>
-              <span>Security</span><i></i><span>Cloud</span><i></i><span>Networks</span>
+              <span>Threat intel</span><i></i><span>Detection</span><i></i><span>Response</span>
+              <span>Applications</span><i></i><span>Cloud</span><i></i><span>Networks</span>
             </div>
-            <div className="live-line"><span></span> Designed for secure, scalable operations</div>
+            <div className="live-line"><span></span> Continuous monitoring · dark-web watch · hardened by default</div>
           </div>
-          <div className="float-card float-one"><span>AI + Automation</span><strong>Business intelligence in action</strong></div>
+          <div className="float-card float-one"><span>Dark-web watch</span><strong>Leaked credentials found before criminals use them</strong></div>
           <div className="float-card float-two"><span>Global delivery</span><strong>UK · Europe · USA · Caribbean</strong></div>
         </div>
       </div>
@@ -290,6 +293,19 @@ function Approach() {
 
 function Contact() {
   const [state, setState] = useState({ status: "idle", message: "" });
+  const serviceRef = useRef(null);
+  const messageRef = useRef(null);
+
+  useEffect(() => {
+    function prefill(e) {
+      const { service, message } = e.detail || {};
+      if (serviceRef.current && service) serviceRef.current.value = service;
+      if (messageRef.current && message) messageRef.current.value = message;
+      setTimeout(() => messageRef.current?.focus({ preventScroll: true }), 500);
+    }
+    window.addEventListener("tcl-prefill-enquiry", prefill);
+    return () => window.removeEventListener("tcl-prefill-enquiry", prefill);
+  }, []);
 
   async function submit(e) {
     e.preventDefault();
@@ -330,9 +346,10 @@ function Contact() {
         throw new Error(errorMessage);
       }
 
+      form.reset();
       setState({
         status: "success",
-        message: "Thank you. Your enquiry has been received.",
+        message: "Thank you. Your enquiry has been received. We normally reply within one working day.",
       });
     } catch (error) {
       setState({
@@ -369,13 +386,15 @@ function Contact() {
           <label>Organisation<input name="organisation" maxLength="255" autoComplete="organization" /></label>
           <label>
             Area of interest
-            <select name="service" defaultValue="">
+            <select name="service" defaultValue="" ref={serviceRef}>
               <option value="" disabled>Select an area</option>
+              <option>Cyber defence & dark-web monitoring</option>
+              <option>Free security assessment</option>
               {services.map((s) => <option key={s.title}>{s.title}</option>)}
               <option>Technology strategy / other</option>
             </select>
           </label>
-          <label>What would you like to achieve?<textarea required minLength="10" maxLength="5000" name="message" rows="5" /></label>
+          <label>What would you like to achieve?<textarea required minLength="10" maxLength="5000" name="message" rows="5" ref={messageRef} /></label>
           <label className="consent">
             <input required type="checkbox" name="consent" value="true" />
             <span>I consent to being contacted about this enquiry. See our <a href="./privacy.html">privacy notice</a>.</span>
@@ -402,7 +421,9 @@ function Footer() {
           <strong>Capabilities</strong>
           <a href="#services">AI & applications</a>
           <a href="#services">Data & cloud</a>
-          <a href="#services">Infrastructure & security</a>
+          <a href="./cyber-security.html">Cyber security & dark-web monitoring</a>
+          <a href="./software-development.html">Secure software development</a>
+          <a href="#security-lab">Free Security Lab</a>
           <a href="#services">Healthcare technology</a>
         </div>
         <div>
@@ -412,6 +433,7 @@ function Footer() {
           <a href="#contact">Contact</a>
           <a href="./advertise.html">Advertise with us</a>
           <a href="./privacy.html">Privacy</a>
+          <a href="/.well-known/security.txt">Security disclosure</a>
           <button className="footer-link-button" type="button" onClick={() => window.dispatchEvent(new Event("tcl-open-cookie-settings"))}>Cookie settings</button>
           <a href="mailto:tlcoke@hotmail.com">Email us</a>
           <a href="tel:+447780388507">UK: 07780 388507</a>
@@ -436,10 +458,15 @@ export default function App() {
         <Hero />
         <Credibility />
         <Services />
+        <CyberDefence />
+        <SecurityLab />
         <Expertise />
+        <BuildOps />
         <About />
         <Sectors />
         <Approach />
+        <TrustPanel />
+        <Faq />
         <Contact />
       </main>
       <Footer />

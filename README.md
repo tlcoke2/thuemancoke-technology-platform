@@ -52,6 +52,13 @@ thuemancoke-technology-platform/
 └─ .gitignore
 ```
 
+## Security and search features
+
+- **Security Lab** (`#security-lab`): live website-header scan (`GET /api/security/scan`), email spoofing check (DNS-over-HTTPS) and password breach check (k-anonymity). See `frontend/src/sections.jsx`.
+- **Pre-rendering**: `npm run build` renders the React page to static HTML (`scripts/prerender.mjs`) and adds FAQ structured data, so search engines see the full content.
+- **Landing pages**: `cyber-security.html` and `software-development.html` target service searches and are listed in `sitemap.xml`.
+- **Hardening**: see [SECURITY.md](SECURITY.md) for the controls in the code and the Cloudflare, DNS, Railway and GitHub settings the owner must apply.
+
 ## Local development
 
 ### Backend
