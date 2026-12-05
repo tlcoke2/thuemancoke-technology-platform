@@ -1,3 +1,4 @@
+import logging
 import secrets
 import smtplib
 from datetime import datetime, timedelta, timezone
@@ -5,7 +6,7 @@ from email.message import EmailMessage
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import func
+from sqlalchemy import func, inspect, text
 from sqlalchemy.orm import Session
 
 from .db import Base, engine, get_db
@@ -31,10 +32,27 @@ from .security import (
     scan_website,
     single_line,
 )
+from .resend_inbound import router as resend_inbound_router
 from .settings import get_settings
+from .software_store import router as software_store_router
 
 settings = get_settings()
+logger = logging.getLogger("thueman-coke-api")
 Base.metadata.create_all(bind=engine)
+
+def ensure_crm_columns() -> None:
+    """Small additive migration for deployments created before lead governance."""
+    inspector = inspect(engine)
+    columns = {column["name"] for column in inspector.get_columns("sales_leads")}
+    with engine.begin() as connection:
+        if "classification" not in columns:
+            connection.execute(text("ALTER TABLE sales_leads ADD COLUMN classification VARCHAR(40) DEFAULT 'review'"))
+        if "archived" not in columns:
+            connection.execute(text("ALTER TABLE sales_leads ADD COLUMN archived BOOLEAN DEFAULT FALSE"))
+        connection.execute(text("UPDATE sales_leads SET classification='genuine' WHERE classification IS NULL"))
+        connection.execute(text("UPDATE sales_leads SET archived=FALSE WHERE archived IS NULL"))
+
+ensure_crm_columns()
 
 app = FastAPI(
     title="Thueman Coke Limited API",
@@ -50,10 +68,13 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.origins,
     allow_credentials=False,
-    allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Content-Type", "X-Admin-Key"],
     max_age=600,
 )
+
+app.include_router(software_store_router)
+app.include_router(resend_inbound_router)
 
 @app.get("/")
 def root():
@@ -77,6 +98,7 @@ def send_notification(lead: ContactLead) -> None:
         settings.contact_to_email,
     ]
     if not all(required):
+        logger.warning("Contact email notification skipped: SMTP configuration is incomplete.")
         return
 
     msg = EmailMessage()
@@ -129,18 +151,41 @@ def create_contact(payload: ContactCreate, db: Session = Depends(get_db)):
         consent=True,
     )
     db.add(lead)
+    db.flush()
+    # Keep enquiry and CRM opportunity atomic: neither record is committed
+    # unless both can be persisted.
+    db.add(make_sales_lead_from_contact(lead))
     db.commit()
     db.refresh(lead)
 
     try:
         send_notification(lead)
     except Exception:
-        pass
+        logger.exception("Contact email notification failed for enquiry id=%s.", lead.id)
 
     return ContactResponse(
         ok=True,
         id=lead.id,
         message="Your enquiry has been received.",
+    )
+
+
+def make_sales_lead_from_contact(lead: ContactLead) -> SalesLead:
+    return SalesLead(
+        organisation=lead.organisation or lead.name,
+        contact_name=lead.name,
+        contact_email=lead.email,
+        source="Website enquiry",
+        service_interest=lead.service,
+        stage="new",
+        estimated_value=0,
+        currency="GBP",
+        probability=10,
+        next_action="Review website enquiry and respond to the prospect.",
+        next_action_at=datetime.now(timezone.utc) + timedelta(days=1),
+        notes=f"Website enquiry #{lead.id}:\\n\\n{lead.message}",
+        classification="review",
+        archived=False,
     )
 
 
@@ -191,11 +236,46 @@ def security_scan(url: str):
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
+@app.post("/api/crm/sync-enquiries", dependencies=[Depends(require_crm_key)])
+def sync_website_enquiries(db: Session = Depends(get_db)):
+    """Backfill existing website enquiries without duplicating pipeline records."""
+    enquiries = db.query(ContactLead).order_by(ContactLead.id.asc()).all()
+    created = 0
+    skipped = 0
+    for enquiry in enquiries:
+        # Website enquiry ID is a stable source reference. Avoid matching by
+        # email alone: a returning customer may submit distinct enquiries.
+        reference = f"Website enquiry #{enquiry.id}:"
+        existing = (
+            db.query(SalesLead.id)
+            .filter(
+                SalesLead.source == "Website enquiry",
+                SalesLead.notes.like(reference + "%"),
+            )
+            .first()
+        )
+        if existing:
+            skipped += 1
+            continue
+        db.add(make_sales_lead_from_contact(enquiry))
+        created += 1
+    db.commit()
+    logger.info("CRM website enquiry reconciliation: created=%s skipped=%s", created, skipped)
+    return {"ok": True, "created": created, "skipped": skipped, "total_enquiries": len(enquiries)}
+
+
 @app.get("/api/crm/leads", response_model=list[SalesLeadResponse], dependencies=[Depends(require_crm_key)])
-def list_sales_leads(stage: str | None = None, db: Session = Depends(get_db)):
-    query = db.query(SalesLead)
+def list_sales_leads(
+    stage: str | None = None,
+    classification: str | None = None,
+    archived: bool = False,
+    db: Session = Depends(get_db),
+):
+    query = db.query(SalesLead).filter(SalesLead.archived == archived)
     if stage:
         query = query.filter(SalesLead.stage == stage)
+    if classification:
+        query = query.filter(SalesLead.classification == classification)
     return query.order_by(SalesLead.updated_at.desc()).all()
 
 
@@ -238,9 +318,55 @@ def update_sales_lead(lead_id: int, payload: SalesLeadUpdate, db: Session = Depe
     return lead
 
 
+@app.delete("/api/crm/leads/{lead_id}", dependencies=[Depends(require_crm_key)])
+def delete_sales_lead(lead_id: int, db: Session = Depends(get_db)):
+    lead = db.get(SalesLead, lead_id)
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found.")
+
+    # Delete dependent proposal history first because the current schema uses
+    # explicit IDs rather than database foreign-key cascades.
+    proposals = db.query(SalesProposal).filter(SalesProposal.lead_id == lead_id).all()
+    proposal_ids = [proposal.id for proposal in proposals]
+    if proposal_ids:
+        db.query(ProposalVersion).filter(ProposalVersion.proposal_id.in_(proposal_ids)).delete(
+            synchronize_session=False
+        )
+        db.query(SalesProposal).filter(SalesProposal.lead_id == lead_id).delete(
+            synchronize_session=False
+        )
+
+    db.delete(lead)
+    db.commit()
+    logger.info("CRM opportunity deleted: lead_id=%s proposals=%s", lead_id, len(proposal_ids))
+    return {"ok": True, "deleted_id": lead_id, "deleted_proposals": len(proposal_ids)}
+
+
+@app.post("/api/crm/leads/{lead_id}/archive", dependencies=[Depends(require_crm_key)])
+def archive_sales_lead(lead_id: int, db: Session = Depends(get_db)):
+    lead = db.get(SalesLead, lead_id)
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found.")
+    lead.archived = True
+    lead.updated_at = datetime.now(timezone.utc)
+    db.commit()
+    return {"ok": True, "id": lead_id, "archived": True}
+
+
+@app.post("/api/crm/leads/{lead_id}/restore", dependencies=[Depends(require_crm_key)])
+def restore_sales_lead(lead_id: int, db: Session = Depends(get_db)):
+    lead = db.get(SalesLead, lead_id)
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead not found.")
+    lead.archived = False
+    lead.updated_at = datetime.now(timezone.utc)
+    db.commit()
+    return {"ok": True, "id": lead_id, "archived": False}
+
+
 @app.get("/api/crm/summary", response_model=PipelineSummary, dependencies=[Depends(require_crm_key)])
 def pipeline_summary(db: Session = Depends(get_db)):
-    leads = db.query(SalesLead).all()
+    leads = db.query(SalesLead).filter(SalesLead.archived.is_(False), SalesLead.classification.notin_(["junk", "malicious"])).all()
     by_stage = {stage: 0 for stage in STAGE_PROBABILITY}
     open_pipeline_value: dict[str, float] = {}
     weighted_pipeline_value: dict[str, float] = {}
@@ -263,6 +389,8 @@ def pipeline_summary(db: Session = Depends(get_db)):
     overdue = (
         db.query(SalesLead)
         .filter(
+            SalesLead.archived.is_(False),
+            SalesLead.classification.notin_(["junk", "malicious"]),
             SalesLead.stage.notin_(["won", "lost"]),
             SalesLead.next_action_at.is_not(None),
             SalesLead.next_action_at < now,
@@ -597,8 +725,9 @@ def update_sales_proposal(proposal_id: int, payload: ProposalUpdate, db: Session
     dependencies=[Depends(require_crm_key)],
 )
 def revenue_forecast(db: Session = Depends(get_db)):
-    leads = db.query(SalesLead).all()
-    proposals = db.query(SalesProposal).all()
+    leads = db.query(SalesLead).filter(SalesLead.archived.is_(False), SalesLead.classification.notin_(["junk", "malicious"])).all()
+    active_ids = [lead.id for lead in leads]
+    proposals = db.query(SalesProposal).filter(SalesProposal.lead_id.in_(active_ids)).all() if active_ids else []
 
     by_stage = {stage: 0 for stage in STAGE_PROBABILITY}
     open_pipeline_value: dict[str, float] = {}
