@@ -22,7 +22,7 @@ table{width:100%;border-collapse:collapse;min-width:1240px}th,td{text-align:left
 </style>
 </head>
 <body>
-<header><div class="wrap bar"><div class="brand"><img src="./images/thueman-coke-logo.png" alt=""><span><strong>Thueman Coke Limited</strong><small>Internal Sales Pipeline</small></span></div><div class="actions"><span class="status" id="connectionStatus">Not connected</span><button class="secondary hidden" id="logoutBtn">Lock CRM</button></div></div></header>
+<header><div class="wrap bar"><div class="brand"><img src="./images/thueman-coke-logo.png" alt=""><span><strong>Thueman Coke Limited</strong><small>Internal Sales Pipeline</small></span></div><div class="actions"><a href="./threat.html" style="color:#9fdcff;font-weight:700;font-size:.85rem">Threat Monitor</a><span class="status" id="connectionStatus">Not connected</span><button class="secondary hidden" id="logoutBtn">Lock CRM</button></div></div></header>
 
 <main class="wrap">
 <section class="panel login" id="loginPanel">
@@ -77,7 +77,7 @@ table{width:100%;border-collapse:collapse;min-width:1240px}th,td{text-align:left
 </section>
 
 <section class="panel">
-<div class="toolbar"><h2>Pipeline</h2><div class="actions"><button class="secondary" id="syncBtn" title="Import existing website enquiries without duplicating CRM opportunities">Sync website enquiries</button><button class="secondary" id="seedBtn">Sync TCL prospects</button><button class="secondary" id="exportBtn">Export CSV</button><label>Stage filter<select id="stageFilter"><option value="">All stages</option><option value="new">New Lead</option><option value="contacted">Contacted</option><option value="follow_up">Follow-up</option><option value="meeting">Meeting</option><option value="proposal">Proposal</option><option value="won">Won</option><option value="lost">Lost</option></select></label><label>Classification<select id="classFilter"><option value="">All classifications</option><option value="genuine">Genuine</option><option value="review">Review</option><option value="junk">Junk</option><option value="malicious">Malicious</option></select></label><label><input type="checkbox" id="archiveFilter"> Archived</label><button class="secondary" id="refreshBtn">Refresh</button></div></div>
+<div class="toolbar"><h2>Pipeline</h2><div class="actions"><button class="secondary" id="syncBtn" title="Import existing website enquiries without duplicating CRM opportunities">Sync website enquiries</button><button class="secondary" id="seedBtn">Sync TCL prospects</button><button class="secondary" id="importBtn" title="Add prospects from a CSV file (columns as in marketing/prospects.csv); duplicates are skipped">Import CSV</button><input type="file" id="importFile" accept=".csv,text/csv" class="hidden"><button class="secondary" id="exportBtn">Export CSV</button><label>Stage filter<select id="stageFilter"><option value="">All stages</option><option value="new">New Lead</option><option value="contacted">Contacted</option><option value="follow_up">Follow-up</option><option value="meeting">Meeting</option><option value="proposal">Proposal</option><option value="won">Won</option><option value="lost">Lost</option></select></label><label>Classification<select id="classFilter"><option value="">All classifications</option><option value="genuine">Genuine</option><option value="review">Review</option><option value="junk">Junk</option><option value="malicious">Malicious</option></select></label><label><input type="checkbox" id="archiveFilter"> Archived</label><button class="secondary" id="refreshBtn">Refresh</button></div></div>
 <div class="table-wrap"><table><thead><tr><th>Organisation / Contact</th><th>Stage</th><th>Value</th><th>Probability</th><th>Next action</th><th>Due</th><th>Service / Sector</th><th>Classification</th><th>Notes</th><th>Actions</th></tr></thead><tbody id="leadRows"></tbody></table></div>
 </section>
 </div>
@@ -160,7 +160,7 @@ function render(leads){
     <td><div>${esc(l.service_interest||"")}</div><div class="muted">${esc(l.sector||"")}</div></td>
     <td><select class="classification"><option value="genuine" ${l.classification==="genuine"?"selected":""}>Genuine</option><option value="review" ${l.classification==="review"?"selected":""}>Review</option><option value="junk" ${l.classification==="junk"?"selected":""}>Junk</option><option value="malicious" ${l.classification==="malicious"?"selected":""}>Malicious</option></select></td>
     <td><textarea class="notes" rows="2">${esc(l.notes||"")}</textarea></td>
-    <td><div class="actions"><button class="primary saveLead">Save</button><button class="secondary proposalBtn">Proposal</button><button class="secondary archiveLead">${l.archived?"Restore":"Archive"}</button></div></td>
+    <td><div class="actions"><button class="primary saveLead">Save</button><button class="secondary proposalBtn">Proposal</button>${l.website?`<a class="secondary" style="padding:10px 14px;border-radius:9px;font-weight:800;text-decoration:none;font-size:.8rem" href="./threat.html?${new URLSearchParams({domain:l.website,org:l.organisation||"",lead:l.id})}" title="Run a free external threat snapshot for this prospect">Security scan</a>`:""}<button class="secondary archiveLead">${l.archived?"Restore":"Archive"}</button></div></td>
   </tr>`).join("");
   document.querySelectorAll(".saveLead").forEach(b=>b.addEventListener("click",saveRow));
   document.querySelectorAll(".proposalBtn").forEach(b=>b.addEventListener("click",openProposal));
@@ -267,6 +267,34 @@ $("markAccepted").addEventListener("click",async function(){try{await saveCurren
 $("markRejected").addEventListener("click",async function(){try{await saveCurrentProposal("rejected");$("proposalModal").classList.add("hidden");}catch(e){msg(e.message,"error");}});
 $("printProposal").addEventListener("click",printCurrentProposal);
 $("exportBtn").addEventListener("click",exportCsv);
+function parseCsv(text){
+  const rows=[];let row=[],field="",q=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(q){if(c==='"'){if(text[i+1]==='"'){field+='"';i++;}else q=false;}else field+=c;}
+    else if(c==='"')q=true;
+    else if(c===","){row.push(field);field="";}
+    else if(c==="\n"||c==="\r"){if(c==="\r"&&text[i+1]==="\n")i++;row.push(field);field="";if(row.some(v=>v.trim()))rows.push(row);row=[];}
+    else field+=c;
+  }
+  row.push(field);if(row.some(v=>v.trim()))rows.push(row);
+  return rows;
+}
+const IMPORT_FIELDS=["organisation","contact_name","contact_email","contact_phone","website","sector","country","source","service_interest","estimated_value","currency","probability","next_action","notes"];
+async function importCsv(file){
+  const rows=parseCsv((await file.text()).replace(/^\uFEFF/,""));
+  if(rows.length<2)throw new Error("The CSV has no data rows.");
+  const head=rows[0].map(h=>h.trim().toLowerCase());
+  if(!head.includes("organisation"))throw new Error("The CSV needs an 'organisation' column.");
+  const leads=rows.slice(1).map(r=>{const o={stage:"new",classification:"genuine"};head.forEach((h,i)=>{const v=(r[i]||"").trim();if(!v||!IMPORT_FIELDS.includes(h))return;o[h]=(h==="estimated_value"||h==="probability")?Number(v)||0:v;});return o;}).filter(o=>o.organisation);
+  if(leads.length>500)throw new Error("Import at most 500 rows at a time.");
+  const r=await api("/api/crm/leads/import",{method:"POST",body:JSON.stringify({leads})});
+  msg(`${r.created} prospect(s) imported; ${r.skipped} already in the CRM.`,"ok");
+  await load();
+}
+$("importBtn").addEventListener("click",()=>$("importFile").click());
+$("importFile").addEventListener("change",async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;try{await importCsv(f);}catch(err){msg(err.message,"error");}});
+
 $("connectBtn").addEventListener("click",connect);$("logoutBtn").addEventListener("click",lock);$("refreshBtn").addEventListener("click",load);$("stageFilter").addEventListener("change",load);$("classFilter").addEventListener("change",load);$("archiveFilter").addEventListener("change",load);$("syncBtn").addEventListener("click",async()=>{try{const r=await api("/api/crm/sync-enquiries",{method:"POST"});await load();msg(`${r.created} website enquiry opportunity(s) added; ${r.skipped} already present.`, "ok");}catch(e){msg(e.message,"error");}});
 $("seedBtn").addEventListener("click",async()=>{try{const r=await api("/api/crm/seed-starter",{method:"POST"});msg(`${r.created} starter lead(s) added; ${r.skipped} already present.`,"ok");await load();}catch(e){msg(e.message,"error");}});
 $("leadForm").addEventListener("submit",async(e)=>{

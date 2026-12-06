@@ -134,6 +134,7 @@ CHECKED_HEADERS = [
 ]
 
 MAX_REDIRECTS = 4
+USER_AGENT = "TCL-SecurityLab/1.0 (+https://thuemancokelimited.com/#security-lab)"
 TIMEOUT = 6
 
 
@@ -204,6 +205,26 @@ def normalise_target(raw: str) -> str:
 
 
 def _fetch(url: str) -> tuple[int, dict[str, str], str | None, dict]:
+    status, headers, location, tls, _ = _request(url, 0)
+    return status, headers, location, tls
+
+
+def fetch_page(url: str, max_body: int = 262_144) -> dict:
+    """GET a public URL (SSRF-safe, redirects re-validated) and return the
+    final status, headers, TLS details and at most ``max_body`` bytes of body."""
+    current = normalise_target(url) if "://" not in url else url
+    normalise_target(current)  # validates scheme, host and port
+    for _ in range(MAX_REDIRECTS + 1):
+        status, headers, location, tls, body = _request(current, max_body)
+        if status in (301, 302, 303, 307, 308) and location:
+            current = normalise_target(urljoin(current, location))
+            continue
+        break
+    return {"url": current, "status": status, "headers": headers, "tls": tls,
+            "body": body.decode("utf-8", "replace")}
+
+
+def _request(url: str, max_body: int) -> tuple[int, dict[str, str], str | None, dict, bytes]:
     parts = urlsplit(url)
     host = parts.hostname or ""
     port = parts.port or (443 if parts.scheme == "https" else 80)
@@ -217,7 +238,7 @@ def _fetch(url: str) -> tuple[int, dict[str, str], str | None, dict]:
             path += "?" + parts.query
         conn.request("GET", path, headers={
             "Host": host,
-            "User-Agent": "TCL-SecurityLab/1.0 (+https://thuemancokelimited.com/#security-lab)",
+            "User-Agent": USER_AGENT,
             "Accept": "text/html,*/*;q=0.5",
         })
         resp = conn.getresponse()
@@ -229,7 +250,8 @@ def _fetch(url: str) -> tuple[int, dict[str, str], str | None, dict]:
                 expires = ssl.cert_time_to_seconds(cert["notAfter"])
                 tls["days_remaining"] = int((expires - time.time()) // 86400)
         location = headers.get("location")
-        return resp.status, headers, location, tls
+        body = resp.read(max_body) if max_body else b""
+        return resp.status, headers, location, tls, body
     except ssl.SSLError as exc:
         raise ScanError("The site's HTTPS certificate could not be verified.") from exc
     except (OSError, http.client.HTTPException) as exc:

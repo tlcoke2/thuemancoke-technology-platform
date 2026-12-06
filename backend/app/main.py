@@ -1,4 +1,6 @@
 import logging
+import re
+from contextlib import asynccontextmanager
 import secrets
 import smtplib
 from datetime import datetime, timedelta, timezone
@@ -20,6 +22,7 @@ from .schemas import (
     ProposalVersionResponse,
     RevenueForecast,
     SalesLeadCreate,
+    SalesLeadImport,
     SalesLeadResponse,
     SalesLeadUpdate,
 )
@@ -35,6 +38,10 @@ from .security import (
 from .resend_inbound import router as resend_inbound_router
 from .settings import get_settings
 from .software_store import router as software_store_router
+
+from .threat import models as _threat_models  # noqa: F401 - register Threat Monitor tables
+from .threat.monitor import start_monitor
+from .threat.router import router as threat_router
 
 settings = get_settings()
 logger = logging.getLogger("thueman-coke-api")
@@ -54,7 +61,14 @@ def ensure_crm_columns() -> None:
 
 ensure_crm_columns()
 
+@asynccontextmanager
+async def lifespan(_app):
+    start_monitor(settings.app_env)
+    yield
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title="Thueman Coke Limited API",
     version="1.0.0",
     docs_url="/docs" if settings.app_env != "production" else None,
@@ -224,6 +238,9 @@ def require_crm_key(request: Request, x_admin_key: str | None = Header(default=N
         raise HTTPException(status_code=401, detail="Invalid CRM credentials.")
 
 
+app.include_router(threat_router, dependencies=[Depends(require_crm_key)])
+
+
 @app.get("/api/security/scan", dependencies=[Depends(rate_limit("scan", 10, 3600))])
 def security_scan(url: str):
     """Public Security Lab demo: grade a website's HTTPS and security headers.
@@ -293,6 +310,45 @@ def create_sales_lead(payload: SalesLeadCreate, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(lead)
     return lead
+
+
+def _lead_host(website: str | None) -> str:
+    host = (website or "").strip().lower()
+    host = re.sub(r"^[a-z]+://", "", host).split("/")[0].split(":")[0]
+    return host[4:] if host.startswith("www.") else host
+
+
+@app.post("/api/crm/leads/import", dependencies=[Depends(require_crm_key)])
+def import_sales_leads(payload: SalesLeadImport, db: Session = Depends(get_db)):
+    """Bulk-add prospects (e.g. marketing/prospects.csv), skipping ones already in the CRM
+    by organisation name, website domain or contact email."""
+    existing = db.query(SalesLead.organisation, SalesLead.website, SalesLead.contact_email).all()
+    orgs = {(o or "").strip().lower() for o, _, _ in existing}
+    hosts = {_lead_host(w) for _, w, _ in existing} - {""}
+    emails = {(e or "").lower() for _, _, e in existing} - {""}
+    created, skipped = [], []
+    for item in payload.leads:
+        data = item.model_dump()
+        data["currency"] = data["currency"].upper()
+        if data.get("contact_email"):
+            data["contact_email"] = str(data["contact_email"]).lower()
+        org = data["organisation"].strip().lower()
+        host = _lead_host(data.get("website"))
+        email = data.get("contact_email") or ""
+        if org in orgs or (host and host in hosts) or (email and email in emails):
+            skipped.append(data["organisation"])
+            continue
+        lead = SalesLead(**data)
+        db.add(lead)
+        db.flush()
+        created.append(lead.id)
+        orgs.add(org)
+        if host:
+            hosts.add(host)
+        if email:
+            emails.add(email)
+    db.commit()
+    return {"ok": True, "created": len(created), "skipped": len(skipped), "created_ids": created, "skipped_organisations": skipped}
 
 
 @app.patch("/api/crm/leads/{lead_id}", response_model=SalesLeadResponse, dependencies=[Depends(require_crm_key)])
