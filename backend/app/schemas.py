@@ -46,6 +46,10 @@ class SalesLeadCreate(BaseModel):
     archived: bool = False
 
 
+class SalesLeadImport(BaseModel):
+    leads: list[SalesLeadCreate] = Field(min_length=1, max_length=500)
+
+
 class SalesLeadUpdate(BaseModel):
     organisation: str | None = Field(default=None, min_length=2, max_length=255)
     contact_name: str | None = Field(default=None, max_length=160)

@@ -57,6 +57,7 @@ thuemancoke-technology-platform/
 - **Security Lab** (`#security-lab`): live website-header scan (`GET /api/security/scan`), email spoofing check (DNS-over-HTTPS) and password breach check (k-anonymity). See `frontend/src/sections.jsx`.
 - **Pre-rendering**: `npm run build` renders the React page to static HTML (`scripts/prerender.mjs`) and adds FAQ structured data, so search engines see the full content.
 - **Landing pages**: `cyber-security.html` and `software-development.html` target service searches and are listed in `sitemap.xml`.
+- **TCL Threat Monitor** (`/threat.html`, `/api/threat/*`): internal passive threat assessment and continuous monitoring of client domains: attack surface, subdomain takeover, email spoofing, lookalike domains, CISA KEV vulnerability watch and HIBP breach exposure. See [docs/THREAT-MONITOR.md](docs/THREAT-MONITOR.md).
 - **Hardening**: see [SECURITY.md](SECURITY.md) for the controls in the code and the Cloudflare, DNS, Railway and GitHub settings the owner must apply.
 
 ## Local development
