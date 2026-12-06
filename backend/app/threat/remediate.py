@@ -15,12 +15,15 @@ previous values, so every change can be reverted."""
 from __future__ import annotations
 
 import json
+import logging
 import re
 import urllib.error
 import urllib.parse
 import urllib.request
 
 from .common import Resolver
+
+logger = logging.getLogger("thueman-coke-api.threat")
 
 CF_API = "https://api.cloudflare.com/client/v4"
 CF_CAS = ["letsencrypt.org", "pki.goog", "digicert.com", "sectigo.com", "ssl.com", "comodoca.com"]
@@ -39,9 +42,10 @@ SPF_PROVIDERS = [("outlook.com", "include:spf.protection.outlook.com"), ("google
 
 
 def dns_provider(domain: str, dns: Resolver) -> str:
-    ns = " ".join(dns.records(domain, "NS")).lower()
-    if "cloudflare.com" in ns:
+    servers = [n.lower().rstrip(".") for n in dns.records(domain, "NS")]
+    if servers and all(n.endswith(".ns.cloudflare.com") for n in servers):
         return "cloudflare"
+    ns = " ".join(servers)
     for marker, name in (("awsdns", "Amazon Route 53"), ("domaincontrol", "GoDaddy"), ("hostgator", "HostGator"),
                          ("azure-dns", "Azure DNS"), ("googledomains", "Google"), ("registrar-servers", "Namecheap")):
         if marker in ns:
@@ -152,6 +156,18 @@ class CloudflareError(Exception):
     pass
 
 
+def safe_cf_message(exc: Exception) -> str:
+    """A fixed, user-safe description of a Cloudflare failure (raw error text is only logged)."""
+    text = str(exc).lower()
+    if any(w in text for w in ("auth", "token", "header", "permission", "forbidden", "unauthor")):
+        return "Cloudflare rejected the API token. Check it is valid and has Zone DNS Edit and Transform Rules Edit for this zone."
+    if "zone" in text:
+        return "The token cannot see a Cloudflare zone for this domain."
+    if "already exists" in text or "identical" in text:
+        return "Cloudflare reports the record already exists."
+    return "Cloudflare refused this change. Review it in the Cloudflare dashboard."
+
+
 def _cf(method: str, path: str, token: str, body=None, opener=urllib.request.urlopen):
     req = urllib.request.Request(CF_API + path, method=method, data=json.dumps(body).encode() if body is not None else None,
                                  headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
@@ -235,5 +251,6 @@ def apply_cloudflare(domain: str, actions: list[dict], token: str, cf=None) -> l
             out = _apply_headers(zone, change["headers"], token, cf) if change.get("op") == "headers" else _apply_dns(zone, change, token, cf)
             results.append({"id": a["id"], "ok": "skipped" not in out, **out})
         except CloudflareError as exc:
-            results.append({"id": a["id"], "ok": False, "error": str(exc)[:300]})
+            logger.warning("Cloudflare fix %s failed for %s: %s", a["id"], domain, exc)
+            results.append({"id": a["id"], "ok": False, "error": safe_cf_message(exc)})
     return results

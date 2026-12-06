@@ -13,7 +13,7 @@ from .alerts import send_alert
 from .common import clean_domain
 from .engine import submit_scan
 from .models import MonitoredDomain, ThreatFix, ThreatScan
-from .remediate import CloudflareError, apply_cloudflare, build_plan
+from .remediate import CloudflareError, apply_cloudflare, build_plan, safe_cf_message
 
 router = APIRouter(prefix="/api/threat", tags=["threat-monitor"])
 
@@ -207,7 +207,7 @@ def apply_fixes(domain_id: int, payload: ApplyIn, db: Session = Depends(get_db))
     try:
         results = apply_cloudflare(d.domain, chosen, payload.cloudflare_token)
     except CloudflareError as exc:
-        raise HTTPException(status_code=502, detail=f"Cloudflare: {exc}") from exc
+        raise HTTPException(status_code=502, detail=safe_cf_message(exc)) from exc
     rescan = _queue(db, d) if any(r["ok"] for r in results) else None
     fix = ThreatFix(domain_id=d.id, scan_id=s.id, results=results, rescan_id=rescan.id if rescan else None)
     db.add(fix)

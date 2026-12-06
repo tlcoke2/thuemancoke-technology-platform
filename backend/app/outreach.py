@@ -30,6 +30,11 @@ from .threat.models import MonitoredDomain, ThreatScan
 DEFAULT_FROM = "Thueman Coke <Thueman.coke@thuemancokelimited.com>"
 DAILY_CAP = int(os.getenv("OUTREACH_DAILY_CAP", "40"))
 SITE = "https://thuemancokelimited.com"
+NOT_CONFIGURED = "Email sending is not configured: set RESEND_API_KEY (recommended) or the SMTP settings on Railway."
+
+
+class SendingNotConfigured(RuntimeError):
+    pass
 
 
 class OutreachEmail(Base):
@@ -231,7 +236,7 @@ def deliver(to: str, subject: str, body: str) -> str | None:
         with urllib.request.urlopen(req, timeout=20) as resp:  # noqa: S310 - fixed Resend endpoint
             return (json.loads(resp.read() or b"{}") or {}).get("id")
     if not (settings.smtp_host and settings.smtp_username and settings.smtp_password):
-        raise RuntimeError("Email sending is not configured: set RESEND_API_KEY (recommended) or the SMTP settings on Railway.")
+        raise SendingNotConfigured(NOT_CONFIGURED)
     msg = EmailMessage()
     msg["Subject"], msg["From"], msg["To"], msg["Reply-To"] = subject, sender, to, reply_to
     if bcc:
@@ -297,7 +302,9 @@ def send(lead_id: int, payload: SendIn, db: Session = Depends(get_db)):
         record.status, record.error = "failed", str(exc)[:500]
         db.add(record)
         db.commit()
-        raise HTTPException(502, f"The email could not be sent: {record.error}") from exc
+        public = (NOT_CONFIGURED if isinstance(exc, SendingNotConfigured)
+                  else "The email provider rejected the message; check the sender domain is verified and try again.")
+        raise HTTPException(502, f"The email could not be sent: {public}") from exc
     now = datetime.now(timezone.utc)
     db.add(record)
     lead.last_contacted_at = now

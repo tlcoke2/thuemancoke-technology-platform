@@ -102,7 +102,7 @@ class SendTests(unittest.TestCase):
         body = {"subject": "Hello there", "body": "x" * 60, "confirm": True}
         with TestClient(app) as client:
             self.assertEqual(client.post(f"/api/crm/leads/{opted}/outreach/send", json=body, headers=KEY).status_code, 409)
-            with patch.object(outreach, "deliver", side_effect=RuntimeError("Email sending is not configured")):
+            with patch.object(outreach, "deliver", side_effect=outreach.SendingNotConfigured(outreach.NOT_CONFIGURED)):
                 r = client.post(f"/api/crm/leads/{failing}/outreach/send", json=body, headers=KEY)
             self.assertEqual(r.status_code, 502)
             self.assertIn("not configured", r.json()["detail"])

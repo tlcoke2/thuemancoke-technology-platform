@@ -76,7 +76,7 @@ class FakeCF:
     def __call__(self, method, path, token, body=None):
         self.calls.append((method, path, body))
         if path.startswith("/zones?name="):
-            return [{"id": "z1"}] if path.endswith("x.com") and "sub" not in path else []
+            return [{"id": "z1"}] if path.split("=", 1)[1] == "x.com" else []
         if "/dns_records?" in path and method == "GET":
             q = dict(p.split("=") for p in path.split("?")[1].split("&"))
             return self.records.get((q["type"], q["name"]), [])
@@ -105,6 +105,10 @@ class ApplyTests(unittest.TestCase):
         self.assertEqual(res["takeover"]["deleted"][0]["id"], "c1")
         put = next(c for c in cf.calls if c[0] == "PUT")
         self.assertEqual([r.get("ref") for r in put[2]["rules"]], ["other", "tcl_security_headers"])
+
+    def test_safe_messages(self):
+        self.assertIn("rejected the API token", remediate.safe_cf_message(remediate.CloudflareError("Invalid request headers")))
+        self.assertNotIn("secret", remediate.safe_cf_message(remediate.CloudflareError("internal secret detail")))
 
     def test_no_zone(self):
         cf = FakeCF()
