@@ -89,7 +89,7 @@
     current = s;
     const isNew = new Set(s.new_finding_keys);
     const sm = s.summary || {};
-    const surface = sm.surface || {}, look = sm.lookalike || {}, breach = sm.breach || {}, vuln = sm.vulnerability || {};
+    const surface = sm.surface || {}, look = sm.lookalike || {}, breach = sm.breach || {}, dark = sm.darkweb || {}, vuln = sm.vulnerability || {};
     $("rTitle").textContent = `${s.domain} — threat assessment`;
     $("report").innerHTML = `
       <div class="report-head">${gradeBox(s)}<div><strong>${esc(s.score)}/100</strong> · ${pills(s.counts, s.new_finding_keys.length)}
@@ -99,7 +99,8 @@
         <p class="mono">${(surface.hosts || []).map((h) => esc(h.host) + (h.cname && h.cname.length ? " → " + esc(h.cname[0]) : "")).join("<br>") || "—"}</p></details>
       <details><summary>Lookalike domains (${esc((look.registered || []).length)} registered of ${esc(look.candidates_checked || 0)} checked)</summary>
         <p class="mono">${(look.registered || []).map((h) => esc(h.domain) + (h.mx ? " [mail]" : "") + (h.web ? " [web]" : "")).join("<br>") || "None found."}</p></details>
-      <details><summary>Dark-web / breach exposure: ${esc(breach.status || "n/a")}</summary><p>${esc(breach.message || (breach.accounts != null ? breach.accounts + " exposed account(s) in " + (breach.breaches || 0) + " breach(es)." : ""))}</p></details>
+      <details><summary>Dark-web exposure (free sources): ${esc(dark.status || "n/a")}</summary><p>Info-stealer infections: ${esc(dark.stealer_employees ?? "n/a")} staff device(s), ${esc(dark.stealer_users ?? "n/a")} user account(s). Breaches of the organisation's own service: ${esc(dark.service_breaches ?? "n/a")}. Sources: ${esc((dark.sources || []).join(", ") || "none available")}.</p></details>
+      <details><summary>Staff account breaches (HIBP subscription): ${esc(breach.status || "n/a")}</summary><p>${esc(breach.message || (breach.accounts != null ? breach.accounts + " exposed account(s) in " + (breach.breaches || 0) + " breach(es)." : ""))}</p></details>
       <details><summary>Technology detected</summary><p class="mono">${Object.entries(vuln.technologies || {}).map(([k, v]) => esc(k) + (v.versions.length ? " " + v.versions.map(esc).join(", ") : "") + " — " + v.hosts.map(esc).join(", ")).join("<br>") || "Nothing identifiable."}</p></details>`;
     $("modal").classList.remove("hidden");
   }
@@ -182,5 +183,54 @@
   $("lockBtn").addEventListener("click", () => { sessionStorage.removeItem("tcl_crm_key"); location.reload(); });
   $("closeBtn").addEventListener("click", () => $("modal").classList.add("hidden"));
   $("printBtn").addEventListener("click", printReport);
+  let fixPlan = null;
+  async function openFixes() {
+    if (!current) return;
+    $("fixMsg").innerHTML = ""; $("fixList").innerHTML = "<p class='muted'>Building the fix plan…</p>";
+    $("fixModal").classList.remove("hidden");
+    try {
+      fixPlan = await api(`/api/threat/scans/${current.id}/fixes`);
+    } catch (err) { $("fixList").innerHTML = ""; $("fixMsg").innerHTML = `<div class="notice error">${esc(err.message)}</div>`; return; }
+    const p = fixPlan;
+    const autos = p.actions.filter((a) => a.mode === "auto");
+    $("fTitle").textContent = `Fix plan: ${p.domain}`;
+    $("fixIntro").innerHTML = p.auto_available
+      ? `<p>DNS for ${esc(p.domain)} is on <strong>Cloudflare</strong>: ${autos.length} fix(es) can be applied in one click. The rest need the steps shown.</p>`
+      : `<p>DNS for ${esc(p.domain)} is hosted by <strong>${esc(p.provider)}</strong>, so one-click fixes are not available. Download the fix pack and apply the exact values with the client or their IT provider (or move their DNS to Cloudflare to unlock one-click fixes).</p>`;
+    if (p.auto_available && !p.authorised) $("fixMsg").innerHTML = `<div class="notice error">Tick "Written client authorisation on file" for this domain before applying changes to it.</div>`;
+    $("fixList").innerHTML = p.actions.map((a) => `<div class="fixrow">${a.mode === "auto" ? `<input type="checkbox" class="fixChk" value="${esc(a.id)}" checked>` : '<span class="pill info">manual</span>'}
+      <div><strong>${esc(a.title)}</strong> ${a.mode === "auto" ? '<span class="pill low">one-click</span>' : ""}<ul>${a.steps.map((st) => `<li class="${st.startsWith("  ") ? "mono" : ""}">${esc(st)}</li>`).join("")}</ul></div></div>`).join("") || "<p>No fixes needed.</p>";
+    $("fixApply").classList.toggle("hidden", !(p.auto_available && autos.length));
+    $("fixHistory").innerHTML = p.history.length ? "<h3>Previous fixes</h3>" + p.history.map((h) => `<p>${esc(when(h.created_at))}: ${h.results.map((r) => `${esc(r.id)} ${r.ok ? "✓" : "✗ " + esc(r.error || r.skipped || "")}`).join(", ")}</p>`).join("") : "";
+  }
+  async function applyFixes() {
+    const ids = [...document.querySelectorAll(".fixChk:checked")].map((c) => c.value);
+    const token = $("cfToken").value.trim();
+    if (!ids.length) { $("fixMsg").innerHTML = '<div class="notice error">Select at least one fix.</div>'; return; }
+    if (!token) { $("fixMsg").innerHTML = '<div class="notice error">Enter the Cloudflare API token.</div>'; return; }
+    if (!confirm(`Apply ${ids.length} change(s) to ${fixPlan.domain}'s live DNS / website configuration?`)) return;
+    $("applyBtn").disabled = true;
+    try {
+      const r = await api(`/api/threat/domains/${fixPlan.domain_id}/fixes/apply`, { method: "POST", body: JSON.stringify({ scan_id: fixPlan.scan_id, action_ids: ids, cloudflare_token: token, confirm: true }) });
+      $("cfToken").value = "";
+      const ok = r.results.filter((x) => x.ok).length;
+      $("fixMsg").innerHTML = `<div class="notice ${ok ? "ok" : "error"}">${ok} of ${r.results.length} fix(es) applied.${r.results.filter((x) => !x.ok).map((x) => ` ${esc(x.id)}: ${esc(x.error || x.skipped)}`).join("")}${r.rescan_id ? " Re-scanning now; the new grade appears in the domain list in about a minute." : ""}</div>`;
+      if (r.rescan_id) poll(r.rescan_id);
+    } catch (err) { $("fixMsg").innerHTML = `<div class="notice error">${esc(err.message)}</div>`; }
+    finally { $("applyBtn").disabled = false; }
+  }
+  function downloadPack() {
+    if (!fixPlan) return;
+    const lines = [`Security fix pack for ${fixPlan.domain}`, `Prepared by Thueman Coke Limited (TCL Threat Monitor) on ${new Date().toLocaleDateString()}`, `DNS provider: ${fixPlan.provider}`, ""];
+    fixPlan.actions.forEach((a, i) => { lines.push(`${i + 1}. ${a.title}`); a.steps.forEach((st) => lines.push(`   - ${st.trim()}`)); lines.push(""); });
+    lines.push("Questions: https://thuemancokelimited.com/#contact");
+    const url = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/plain" }));
+    const link = document.createElement("a"); link.href = url; link.download = `fix-pack-${fixPlan.domain}.txt`; link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  $("fixBtn").addEventListener("click", openFixes);
+  $("fixClose").addEventListener("click", () => { $("cfToken").value = ""; $("fixModal").classList.add("hidden"); });
+  $("applyBtn").addEventListener("click", applyFixes);
+  $("packBtn").addEventListener("click", downloadPack);
   if (key) connect();
 })();

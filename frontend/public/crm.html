@@ -97,6 +97,16 @@ table{width:100%;border-collapse:collapse;min-width:1240px}th,td{text-align:left
     <div class="proposal-actions"><button class="primary" id="saveProposal">Save proposal</button><button class="secondary" id="printProposal">Print / Save PDF</button><button class="secondary" id="markSent">Mark as sent</button><button class="secondary" id="markAccepted">Mark accepted</button><button class="danger" id="markRejected">Mark rejected</button></div>
   </div>
 </div>
+<div class="modal hidden" id="emailModal">
+  <div class="modal-card">
+    <div class="modal-head"><div><h2>Proposal email</h2><div class="proposal-meta" id="emailMeta"></div></div><button class="secondary" id="closeEmail">Close</button></div>
+    <div id="emailWarnings"></div>
+    <label>Subject<input id="emailSubject" maxlength="180"></label>
+    <label>Message<textarea id="emailBody" style="min-height:380px;font-family:inherit"></textarea></label>
+    <div class="proposal-meta" id="emailHistory"></div>
+    <div class="proposal-actions"><button class="primary" id="sendEmail">Send email</button><a class="secondary" id="scanFirst" style="padding:10px 14px;border-radius:9px;font-weight:800;text-decoration:none" target="_blank" rel="noopener">Run security scan first</a></div>
+  </div>
+</div>
 </main>
 
 <script src="./software-config.js"></script>
@@ -160,10 +170,11 @@ function render(leads){
     <td><div>${esc(l.service_interest||"")}</div><div class="muted">${esc(l.sector||"")}</div></td>
     <td><select class="classification"><option value="genuine" ${l.classification==="genuine"?"selected":""}>Genuine</option><option value="review" ${l.classification==="review"?"selected":""}>Review</option><option value="junk" ${l.classification==="junk"?"selected":""}>Junk</option><option value="malicious" ${l.classification==="malicious"?"selected":""}>Malicious</option></select></td>
     <td><textarea class="notes" rows="2">${esc(l.notes||"")}</textarea></td>
-    <td><div class="actions"><button class="primary saveLead">Save</button><button class="secondary proposalBtn">Proposal</button>${l.website?`<a class="secondary" style="padding:10px 14px;border-radius:9px;font-weight:800;text-decoration:none;font-size:.8rem" href="./threat.html?${new URLSearchParams({domain:l.website,org:l.organisation||"",lead:l.id})}" title="Run a free external threat snapshot for this prospect">Security scan</a>`:""}<button class="secondary archiveLead">${l.archived?"Restore":"Archive"}</button></div></td>
+    <td><div class="actions"><button class="primary saveLead">Save</button><button class="secondary proposalBtn">Proposal</button>${l.contact_email?`<button class="secondary emailBtn" title="Preview and send a personalised proposal email">Email proposal</button>`:""}${l.website?`<a class="secondary" style="padding:10px 14px;border-radius:9px;font-weight:800;text-decoration:none;font-size:.8rem" href="./threat.html?${new URLSearchParams({domain:l.website,org:l.organisation||"",lead:l.id})}" title="Run a free external threat snapshot for this prospect">Security scan</a>`:""}<button class="secondary archiveLead">${l.archived?"Restore":"Archive"}</button></div></td>
   </tr>`).join("");
   document.querySelectorAll(".saveLead").forEach(b=>b.addEventListener("click",saveRow));
   document.querySelectorAll(".proposalBtn").forEach(b=>b.addEventListener("click",openProposal));
+  document.querySelectorAll(".emailBtn").forEach(b=>b.addEventListener("click",openEmail));
   document.querySelectorAll(".archiveLead").forEach(b=>b.addEventListener("click",archiveRow));
 }
 async function openProposal(e){
@@ -267,6 +278,37 @@ $("markAccepted").addEventListener("click",async function(){try{await saveCurren
 $("markRejected").addEventListener("click",async function(){try{await saveCurrentProposal("rejected");$("proposalModal").classList.add("hidden");}catch(e){msg(e.message,"error");}});
 $("printProposal").addEventListener("click",printCurrentProposal);
 $("exportBtn").addEventListener("click",exportCsv);
+let emailLead=null;
+async function openEmail(e){
+  const id=Number(e.target.closest("tr").dataset.id);
+  const lead=currentLeads.find(l=>l.id===id);
+  try{
+    const d=await api(`/api/crm/leads/${id}/outreach`);
+    emailLead=lead;
+    $("emailMeta").textContent=`From ${d.from} · To ${d.to}${d.scan?` · Threat Monitor grade ${d.scan.grade} (${d.scan.score}/100)`:" · No security scan yet"}`;
+    $("emailWarnings").innerHTML=d.warnings.map(w=>`<div class="notice error">${esc(w)}</div>`).join("");
+    $("emailSubject").value=d.subject;
+    $("emailBody").value=d.body;
+    $("emailHistory").textContent=d.history.length?"Previous emails: "+d.history.map(h=>`${h.status} ${new Date(h.sent_at).toLocaleDateString()}: ${h.subject}`).join(" | "):"No previous proposal emails to this lead.";
+    const scan=$("scanFirst");
+    if(!d.scan && lead.website){scan.classList.remove("hidden");scan.href="./threat.html?"+new URLSearchParams({domain:lead.website,org:lead.organisation||"",lead:lead.id});}else scan.classList.add("hidden");
+    $("emailModal").classList.remove("hidden");
+  }catch(err){msg(err.message,"error");}
+}
+$("closeEmail").addEventListener("click",()=>$("emailModal").classList.add("hidden"));
+$("sendEmail").addEventListener("click",async()=>{
+  if(!emailLead)return;
+  if(!confirm(`Send this email to ${emailLead.contact_email} (${emailLead.organisation})?`))return;
+  const btn=$("sendEmail");btn.disabled=true;
+  try{
+    const r=await api(`/api/crm/leads/${emailLead.id}/outreach/send`,{method:"POST",body:JSON.stringify({subject:$("emailSubject").value,body:$("emailBody").value,confirm:true})});
+    $("emailModal").classList.add("hidden");
+    msg(`Email sent to ${r.to}. ${r.sent_today} of ${r.daily_cap} sent in the last 24 hours. Follow-up scheduled in 3 days.`,"ok");
+    await load();
+  }catch(err){$("emailWarnings").innerHTML=`<div class="notice error">${esc(err.message)}</div>`;}
+  finally{btn.disabled=false;}
+});
+
 function parseCsv(text){
   const rows=[];let row=[],field="",q=false;
   for(let i=0;i<text.length;i++){

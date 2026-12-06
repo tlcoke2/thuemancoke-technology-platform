@@ -18,6 +18,7 @@ from app.db import SessionLocal  # noqa: E402
 from app.main import app, settings  # noqa: E402
 from app.threat import engine  # noqa: E402
 from app.threat.breach import check_breaches  # noqa: E402
+from app.threat.darkweb import check_darkweb  # noqa: E402
 from app.threat.common import Finding, clean_domain  # noqa: E402
 from app.threat.email_auth import check_email, parse_dmarc, parse_spf  # noqa: E402
 from app.threat.lookalike import permutations, split_domain  # noqa: E402
@@ -137,6 +138,35 @@ class BreachTests(unittest.TestCase):
         def fake(url, headers, timeout):
             raise urllib.error.HTTPError(url, 403, "Forbidden", {}, None)
         self.assertEqual(check_breaches("x.com", fetch=fake, api_key="k")[1]["status"], "unverified")
+
+
+class DarkWebTests(unittest.TestCase):
+    def test_infostealers_and_service_breach(self):
+        def fake(url, headers, timeout):
+            if "hudsonrock" in url:
+                return 200, {"employees": 12, "users": 3, "third_parties": 1,
+                             "data": {"employees_urls": [{"url": "https://vpn.x.com"}]}}
+            return 200, [{"Name": "X", "Title": "X Corp", "BreachDate": "2024-01-01", "PwnCount": 5000,
+                          "DataClasses": ["Email addresses", "Passwords"]}]
+        findings, summary = check_darkweb("x.com", fetch=fake)
+        sev = {f.key: f.severity for f in findings}
+        self.assertEqual(sev["darkweb:stealer-employees"], "critical")
+        self.assertEqual(sev["darkweb:stealer-users"], "low")
+        self.assertEqual(sev["darkweb:service-breach:X"], "high")
+        self.assertEqual(summary["status"], "exposed")
+        emp = next(f for f in findings if f.key == "darkweb:stealer-employees")
+        self.assertEqual(emp.evidence["login_urls"], ["https://vpn.x.com"])
+
+    def test_clean_and_unavailable(self):
+        def clean(url, headers, timeout):
+            return 200, ({"employees": 0, "users": 0} if "hudsonrock" in url else [])
+        self.assertEqual(check_darkweb("x.com", fetch=clean), ([], {"sources": ["hibp_public", "hudson_rock"], "service_breaches": 0,
+                                                                    "stealer_employees": 0, "stealer_users": 0,
+                                                                    "stealer_third_parties": 0, "status": "clean"}))
+
+        def down(url, headers, timeout):
+            raise OSError("down")
+        self.assertEqual(check_darkweb("x.com", fetch=down)[1]["status"], "error")
 
 
 class ScoringTests(unittest.TestCase):

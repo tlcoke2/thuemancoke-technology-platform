@@ -15,9 +15,18 @@ Internal tool for running passive external threat assessments on prospects and c
 | Attack surface | Certificate-transparency logs (crt.sh, CertSpotter), DNS, ordinary HTTPS visits | Subdomains, **dangling CNAMEs (subdomain takeover)**, exposed dev/admin hosts, invalid or expiring certificates, website security headers |
 | Lookalike domains | DNS | Registered typo/impersonation domains; brand + keyword domains that receive email are rated high |
 | Vulnerability watch | Public home pages + CISA KEV catalogue | Detected software (WordPress, Exchange, Citrix, Fortinet, PHP, etc.), actively exploited CVEs for those products, end-of-life versions, version banners |
-| Dark-web / breach exposure | Have I Been Pwned v3 domain search | Staff accounts in known breaches and what data was exposed |
+| Dark-web exposure (free) | Hudson Rock Cavalier info-stealer intelligence, HIBP public breach catalogue | Staff and customer devices infected with info-stealer malware whose stolen logins include the domain; breaches of the organisation's own service. No key or subscription needed |
+| Staff account breaches (optional) | Have I Been Pwned v3 domain search (paid key) | Named staff accounts in known breaches and what data was exposed |
 
 All checks are **passive**: they read only public information and never log in, probe ports or attempt exploits, so they can be run on prospects. Breach data is only available for domains verified in your HIBP dashboard, so it applies to clients who let you verify their domain (a DNS TXT record or an email to their security contact).
+
+## One-click fixes
+
+In a report, **Fix issues** builds a fix plan from the findings:
+
+- **One-click** (domain DNS on Cloudflare): publish or tighten SPF, publish or enforce DMARC, add CAA records, delete dangling CNAMEs (subdomain takeover) and add website security headers through a Cloudflare Transform Rule. Tick the fixes, paste a Cloudflare API token scoped to that zone (*Zone > DNS > Edit* and *Zone > Transform Rules > Edit*) and click **Apply selected fixes**. The token is used for that request only and never stored. Each change and its previous value are logged in `threat_fixes`, and the domain is re-scanned automatically.
+- **Manual** (other DNS hosts, or changes that need a person): exact values and steps. **Download fix pack** gives a text file to send to the client or their IT provider.
+- Fixes can only be applied when **Written client authorisation on file** is ticked for the domain.
 
 ## Scoring
 

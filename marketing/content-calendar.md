@@ -22,7 +22,7 @@ Post from the founder's personal profile first, then reshare from the company pa
    5. "What does yours look like?"
 
    Use thuemancokelimited.com's own A grade as the first case.
-3. **Founder story:** why a Jamaican-born, UK-based engineer built a threat monitor for businesses that can't afford a security team.
+3. **Founder story:** in your own words, why you built a threat monitor for businesses that can't afford a security team, and what your UK and Caribbean experience brings.
 
 **Week 2**
 
@@ -83,7 +83,7 @@ Post from the founder's personal profile first, then reshare from the company pa
   - Free Security Check for Your Domain
   - Stop Fake Invoice Emails
 - **Descriptions:**
-  - Jamaican-founded, UK-based security team. Free external snapshot, monitoring from US$189/month.
+  - UK and Caribbean security team. Free external snapshot, monitoring from US$189/month.
 
 **Negative keywords:** jobs, salary, course, degree, free download, antivirus, hacker for hire, how to hack.
 
