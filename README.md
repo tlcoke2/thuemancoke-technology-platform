@@ -58,6 +58,7 @@ thuemancoke-technology-platform/
 - **Pre-rendering**: `npm run build` renders the React page to static HTML (`scripts/prerender.mjs`) and adds FAQ structured data, so search engines see the full content.
 - **Landing pages**: `cyber-security.html` and `software-development.html` target service searches and are listed in `sitemap.xml`.
 - **TCL Threat Monitor** (`/threat.html`, `/api/threat/*`): internal passive threat assessment and continuous monitoring of client domains: attack surface, subdomain takeover, email spoofing, lookalike domains, CISA KEV vulnerability watch and HIBP breach exposure. Includes free dark-web (info-stealer) intelligence and one-click Cloudflare fixes. See [docs/THREAT-MONITOR.md](docs/THREAT-MONITOR.md).
+- **Daily sales automation**: weekday scans of new prospects, proposals and follow-up sequences (draft or automatic send), reply/opt-out/bounce handling and a daily digest. See [docs/SALES-AUTOMATION.md](docs/SALES-AUTOMATION.md).
 - **Proposal emails**: the CRM's **Email proposal** button builds a personalised proposal (with the prospect's Threat Monitor findings) and sends it from `OUTREACH_FROM` after review; every send is logged in `outreach_emails` and capped per day. Drafts for the prospect list: [marketing/proposal-emails.md](marketing/proposal-emails.md).
 - **Hardening**: see [SECURITY.md](SECURITY.md) for the controls in the code and the Cloudflare, DNS, Railway and GitHub settings the owner must apply.
 
