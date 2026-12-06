@@ -418,7 +418,7 @@ function Contact() {
           <p className="large-copy">Tell us what you are trying to achieve. We will use the first discussion to identify the most practical next step.</p>
           <div className="contact-points">
             <span><Globe2 /> UK · Europe · USA · Caribbean</span>
-            <span><Mail /> <a href="mailto:tlcoke@hotmail.com">tlcoke@hotmail.com</a></span>
+            <span><Mail /> <a href="mailto:enquiries@thuemancokelimited.com">enquiries@thuemancokelimited.com</a></span>
             <span><Phone /> UK: <a href="tel:+447780388507">07780 388507</a></span>
             <span><MessageCircle /> UK WhatsApp: <a href="https://wa.me/447780388507" target="_blank" rel="noreferrer">Message us</a></span>
             <span><Phone /> Jamaica: <a href="tel:+18762914054">+1 876 291 4054</a></span>
@@ -484,9 +484,11 @@ function Footer() {
           <a href="./advertise.html">Advertise with us</a>
           <a href="./software.html">Enterprise software & TEC EPR</a>
           <a href="./privacy.html">Privacy</a>
+          <a href="./terms.html">Terms of business</a>
+          <a href="./accessibility.html">Accessibility</a>
           <a href="/.well-known/security.txt">Security disclosure</a>
           <button className="footer-link-button" type="button" onClick={() => window.dispatchEvent(new Event("tcl-open-cookie-settings"))}>Cookie settings</button>
-          <a href="mailto:tlcoke@hotmail.com">Email us</a>
+          <a href="mailto:enquiries@thuemancokelimited.com">Email us</a>
           <a href="tel:+447780388507">UK: 07780 388507</a>
           <a href="https://wa.me/447780388507" target="_blank" rel="noreferrer">UK WhatsApp</a>
           <a href="tel:+18762914054">Jamaica: +1 876 291 4054</a>
@@ -494,7 +496,7 @@ function Footer() {
         </div>
       </div>
       <div className="container footer-bottom">
-        <span>© {new Date().getFullYear()} Thueman Coke Limited. All rights reserved.</span>
+        <span>© {new Date().getFullYear()} Thueman Coke Limited. All rights reserved. Registered in England and Wales, company number 14690507. Registered office: 32 Vivian Gardens, Watford, WD19 4PG.</span>
         <span>People · Technology · Innovation · Global Impact</span>
       </div>
     </footer>
