@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from ..db import SessionLocal
 from .breach import check_breaches
 from .common import SEVERITY_ORDER, Finding, Resolver
+from .darkweb import check_darkweb
 from .email_auth import check_email
 from .lookalike import check_lookalikes
 from .models import MonitoredDomain, ThreatScan
@@ -56,6 +57,7 @@ def run_engines(domain: str, allowlist: set[str] | None = None, engines=None) ->
         "surface": lambda: check_surface(domain, dns),
         "lookalike": lambda: check_lookalikes(domain, dns, allowlist),
         "breach": lambda: check_breaches(domain),
+        "darkweb": lambda: check_darkweb(domain),
     }
     findings: list[Finding] = []
     summary: dict = {}

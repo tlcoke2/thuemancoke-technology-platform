@@ -44,3 +44,17 @@ class ThreatScan(Base):
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ThreatFix(Base):
+    """Audit log of fixes applied through the Threat Monitor (what changed, with previous values)."""
+
+    __tablename__ = "threat_fixes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    domain_id: Mapped[int] = mapped_column(ForeignKey("threat_domains.id", ondelete="CASCADE"), index=True)
+    scan_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    provider: Mapped[str] = mapped_column(String(40), default="cloudflare")
+    results: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    rescan_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

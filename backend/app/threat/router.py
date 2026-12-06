@@ -12,7 +12,8 @@ from ..db import get_db
 from .alerts import send_alert
 from .common import clean_domain
 from .engine import submit_scan
-from .models import MonitoredDomain, ThreatScan
+from .models import MonitoredDomain, ThreatFix, ThreatScan
+from .remediate import CloudflareError, apply_cloudflare, build_plan, safe_cf_message
 
 router = APIRouter(prefix="/api/threat", tags=["threat-monitor"])
 
@@ -160,3 +161,55 @@ def overview(db: Session = Depends(get_db)):
             totals[k] += (s.counts or {}).get(k, 0)
     return {"domains": len(domains), "monitored": sum(1 for d in domains if d.monitor_enabled),
             "clients": sum(1 for d in domains if d.relationship == "client"), "open_findings": totals}
+
+
+class ApplyIn(BaseModel):
+    scan_id: int
+    action_ids: list[str] = Field(min_length=1, max_length=50)
+    cloudflare_token: str = Field(min_length=20, max_length=200)
+    confirm: bool = False
+
+
+def _done_scan(db: Session, scan_id: int) -> tuple[ThreatScan, MonitoredDomain]:
+    s = db.get(ThreatScan, scan_id)
+    if not s or s.status != "done":
+        raise HTTPException(status_code=404, detail="Completed scan not found.")
+    return s, db.get(MonitoredDomain, s.domain_id)
+
+
+@router.get("/scans/{scan_id}/fixes")
+def fix_plan(scan_id: int, db: Session = Depends(get_db)):
+    s, d = _done_scan(db, scan_id)
+    plan = build_plan(d.domain, s.findings or [])
+    history = db.query(ThreatFix).filter(ThreatFix.domain_id == d.id).order_by(ThreatFix.id.desc()).limit(5).all()
+    return {**plan, "authorised": d.authorised, "domain_id": d.id, "scan_id": s.id,
+            "history": [{"id": h.id, "created_at": h.created_at, "results": h.results, "rescan_id": h.rescan_id} for h in history]}
+
+
+@router.post("/domains/{domain_id}/fixes/apply")
+def apply_fixes(domain_id: int, payload: ApplyIn, db: Session = Depends(get_db)):
+    d = db.get(MonitoredDomain, domain_id)
+    if not d:
+        raise HTTPException(status_code=404, detail="Domain not found.")
+    if not payload.confirm:
+        raise HTTPException(status_code=400, detail="Confirm the changes explicitly.")
+    if not d.authorised:
+        raise HTTPException(status_code=403, detail="Record the client's written authorisation on this domain before changing its configuration.")
+    s, _ = _done_scan(db, payload.scan_id)
+    if s.domain_id != d.id:
+        raise HTTPException(status_code=400, detail="That scan belongs to another domain.")
+    plan = build_plan(d.domain, s.findings or [])
+    if not plan["auto_available"]:
+        raise HTTPException(status_code=409, detail="One-click fixes need the domain's DNS on Cloudflare; use the manual fix pack instead.")
+    chosen = [a for a in plan["actions"] if a["id"] in set(payload.action_ids) and a["mode"] == "auto"]
+    if not chosen:
+        raise HTTPException(status_code=400, detail="None of the selected fixes can be applied automatically.")
+    try:
+        results = apply_cloudflare(d.domain, chosen, payload.cloudflare_token)
+    except CloudflareError as exc:
+        raise HTTPException(status_code=502, detail=safe_cf_message(exc)) from exc
+    rescan = _queue(db, d) if any(r["ok"] for r in results) else None
+    fix = ThreatFix(domain_id=d.id, scan_id=s.id, results=results, rescan_id=rescan.id if rescan else None)
+    db.add(fix)
+    db.commit()
+    return {"results": results, "rescan_id": fix.rescan_id, "fix_id": fix.id}

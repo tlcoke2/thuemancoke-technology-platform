@@ -67,7 +67,7 @@ Placeholders are in `{braces}`. Fill them from the CRM lead and the Threat Monit
 | Market | Personal or credibility line | Close |
 | --- | --- | --- |
 | **UK** | "Many of the {sector} firms we speak to are working towards Cyber Essentials, and these items come up in the assessment." | "20 minutes on Teams next week?" |
-| **Jamaica / Caribbean** | "As a Jamaican-founded firm working across the UK and the Caribbean, we've seen a sharp rise in spoofed invoices targeting local businesses since {recent incident}." | "Happy to meet in Kingston or over Zoom, whichever suits." Follow up on WhatsApp only if they reply or list a business WhatsApp. |
+| **Jamaica / Caribbean** | "Working across the UK and the Caribbean, we've seen a sharp rise in spoofed invoices targeting local businesses since {recent incident}." | "Happy to meet in Kingston or over Zoom, whichever suits." Follow up on WhatsApp only if they reply or list a business WhatsApp. |
 | **Middle East & Africa** | "With {NDPA 2023 / Kenya DPA / POPIA / UAE PDPL} obligations now enforced, boards are asking for evidence of controls. This report is a quick starting point." | "Shall I set up a short call at a time that works in {Lagos / Nairobi / Dubai}?" |
 | **USA / Europe** | "{NIS2 / FTC Safeguards Rule / HIPAA / your cyber-insurance renewal} increasingly asks for exactly these controls (DMARC, MFA, patched public systems)." | "Open to a 20-minute call this week?" |
 

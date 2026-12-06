@@ -91,7 +91,7 @@ Decision makers, in order: Managing Director / CEO (under 100 staff), Operations
   - LinkedIn.
   - Gleaner and Observer op-eds.
 - **Price:** quote in USD; consider the Sprint at $1,950 for Caribbean SMEs.
-- **Edge:** a UK-registered firm with Jamaican roots that understands both regulators.
+- **Edge:** a firm working in both the UK and the Caribbean that understands both regulatory regimes (adjust to your own story).
 
 ### Middle East & Africa (high value, longer cycles)
 

@@ -29,7 +29,7 @@ button{border:0;border-radius:9px;padding:9px 13px;font-weight:800;cursor:pointe
 .muted{color:#70889a;font-size:.78rem}.actions{display:flex;gap:6px;flex-wrap:wrap}.hidden{display:none!important}
 .modal{position:fixed;inset:0;background:rgba(4,16,26,.72);display:grid;place-items:center;padding:20px;z-index:100}.modal-card{background:#fff;width:min(1000px,100%);max-height:92vh;overflow:auto;border-radius:18px;padding:26px}
 .report-head{display:flex;gap:18px;align-items:center;margin-bottom:16px}.report-head .grade{width:70px;height:70px;font-size:2.2rem;border-radius:16px}
-.finding{border:1px solid #e1eaef;border-radius:12px;padding:14px 16px;margin-bottom:10px}.finding h4{margin:6px 0}.finding p{margin:4px 0;font-size:.86rem;color:#4b6578}.finding .fix{color:#0b6e4f}
+.fixrow{display:flex;gap:12px;align-items:flex-start;border:1px solid #e1eaef;border-radius:12px;padding:12px 14px;margin-bottom:8px}.fixrow input{width:auto;margin-top:4px}.fixrow ul{margin:6px 0 0;padding-left:18px;font-size:.84rem;color:#4b6578}.finding{border:1px solid #e1eaef;border-radius:12px;padding:14px 16px;margin-bottom:10px}.finding h4{margin:6px 0}.finding p{margin:4px 0;font-size:.86rem;color:#4b6578}.finding .fix{color:#0b6e4f}
 details{margin-top:14px}summary{cursor:pointer;font-weight:800}.mono{font-family:ui-monospace,Consolas,monospace;font-size:.78rem;word-break:break-all}
 @media(max-width:900px){.cards{grid-template-columns:repeat(2,1fr)}.row,.row.b{grid-template-columns:1fr}}
 </style>
@@ -85,8 +85,22 @@ details{margin-top:14px}summary{cursor:pointer;font-weight:800}.mono{font-family
 </main>
 
 <div class="modal hidden" id="modal" role="dialog" aria-modal="true" aria-labelledby="rTitle"><div class="modal-card">
-<div class="bar"><h2 id="rTitle">Report</h2><div class="actions"><button class="primary" id="printBtn" type="button">Client report (PDF)</button><button class="secondary" id="closeBtn" type="button">Close</button></div></div>
+<div class="bar"><h2 id="rTitle">Report</h2><div class="actions"><button class="primary" id="fixBtn" type="button">Fix issues</button><button class="secondary" id="printBtn" type="button">Client report (PDF)</button><button class="secondary" id="closeBtn" type="button">Close</button></div></div>
 <div id="report"></div>
+</div></div>
+
+<div class="modal hidden" id="fixModal" role="dialog" aria-modal="true" aria-labelledby="fTitle"><div class="modal-card">
+<div class="bar"><h2 id="fTitle">Fix plan</h2><div class="actions"><button class="secondary" id="packBtn" type="button">Download fix pack</button><button class="secondary" id="fixClose" type="button">Close</button></div></div>
+<div id="fixMsg"></div>
+<div id="fixIntro" class="muted"></div>
+<div id="fixList"></div>
+<div id="fixApply" class="panel hidden" style="margin-top:14px">
+<h3>Apply selected fixes in one click (Cloudflare)</h3>
+<p class="muted">Create a Cloudflare API token for this zone only, with <strong>Zone &gt; DNS &gt; Edit</strong> and <strong>Zone &gt; Transform Rules &gt; Edit</strong> permissions (the client can create one and share it, or add you to their account). The token is used for this request only and is never stored. Previous values are recorded so every change can be reverted, and the domain is re-scanned afterwards.</p>
+<label>Cloudflare API token<input type="password" id="cfToken" autocomplete="off"></label>
+<p><button class="primary" id="applyBtn" type="button">Apply selected fixes</button></p>
+</div>
+<div id="fixHistory" class="muted"></div>
 </div></div>
 
 <script src="./software-config.js"></script>
