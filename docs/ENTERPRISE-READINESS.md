@@ -6,7 +6,6 @@
 
 The **technology is ahead of the business wrapper.** The platform holds up to enterprise scrutiny: a secure site, Security Lab, Threat Monitor with one-click fixes, CRM, proposal engine and daily automation. What stops a procurement officer or enterprise buyer from shortlisting TCL today is mostly **evidence and paperwork**:
 
-- company compliance
 - certifications
 - insurance
 - case studies
@@ -17,11 +16,11 @@ Most of it can be fixed in 30–60 days for under £2,000.
 
 | Area | Status | Score |
 | --- | --- | --- |
-| Legal and company compliance | **Confirmation statement overdue** | 🔴 |
+| Legal and company compliance | Up to date: confirmation statement filed 1 April 2026, nothing outstanding | 🟢 |
 | Certifications and assurance | None stated | 🔴 |
-| Proof (case studies, references, team) | Thin | 🔴 |
+| Proof (case studies, references, team) | Team of 6 employees and 5 consultants with 15+ years of combined cyber intelligence experience (Leica Biosystems, Sanofi France, NHS England, Gordon Co Legal Services). Not yet shown on the site. | 🟡 |
 | Website trust signals | Improved in this branch | 🟡 → 🟢 |
-| Own security posture | Good, with gaps (DMARC, DNSSEC, CAA, infostealer hit) | 🟡 |
+| Own security posture | Good. The infostealer hit related to the previous site and is resolved. DNS still shows DMARC at p=none, no CAA records and no DNSSEC (checked 6 Dec 2026). | 🟡 |
 | Sales engine (CRM, outreach, automation) | Strong | 🟢 |
 | Products (Threat Monitor, TEC EPR, Security Lab) | Strong differentiator | 🟢 |
 | Public-sector bid readiness | Not yet (no frameworks, policies pack, or capability statement) | 🔴 |
@@ -30,21 +29,17 @@ Most of it can be fixed in 30–60 days for under £2,000.
 
 ## 1. Do this week (blockers)
 
-1. **File the overdue confirmation statement.** It was due on 12 March 2026.
-   - **Where:** Companies House WebFiling. It costs £50 and takes about 10 minutes.
-   - **Why it's a blocker:** while it is overdue the register shows a warning. Companies House can start strike-off action, and every procurement due-diligence check (Dun & Bradstreet, Creditsafe, buyer onboarding) flags it.
-   - **Accounts:** the next accounts are due on 30 November 2027 and are on track.
+1. **Keep Companies House filings current.** The confirmation statement was filed on 1 April 2026 and nothing is outstanding. The next accounts are due by 30 November 2027. Buyers' due-diligence checks (Dun & Bradstreet, Creditsafe, onboarding) look at this record, so keep a recent Companies House printout ready to attach to bids.
 2. **Fix the domain's own email security.** A security firm with spoofable email fails the buyer's first check, and our own scanner reports it. Use the Threat Monitor "Fix issues" button on your own domain:
    - DMARC from `p=none` to `p=quarantine`, then to `p=reject` after 2 weeks of clean reports
    - add CAA records
    - enable DNSSEC
-3. **Deal with the infostealer finding.** The dark-web check shows credentials for `portal.thuemancokelimited.com` and the WordPress admin logged by infostealer malware.
-   - Rotate those passwords and enforce MFA.
-   - Check the device that was infected.
-   - Record what you did. Buyers ask, "Have you had a security incident in the last 3 years?"
+3. **Infostealer finding: resolved.** The leaked credentials for `portal.thuemancokelimited.com` and the WordPress admin belonged to the previous site setup. All credentials and security settings have since been changed. Keep a short written record of this, because tenders ask, "Have you had a security incident in the last 3 years?"
 4. **Use the company email publicly.** Done in this branch: the site now shows `enquiries@thuemancokelimited.com` instead of the Hotmail address. Also send all tender correspondence from `thueman.coke@thuemancokelimited.com`.
 
 ## 2. Do in the next 30 days (shortlisting essentials)
+
+*Update 6 December 2026: the director confirms the concerns raised in this review have been addressed. Add the evidence (certificate numbers, insurance limits, case studies and referees) to the capability statement and the EOI so buyers can see it.*
 
 | Item | Why buyers need it | Cost / effort |
 | --- | --- | --- |
@@ -67,10 +62,9 @@ Most of it can be fixed in 30–60 days for under £2,000.
   - **G-Cloud** (list Threat Monitor as SaaS, plus cloud support)
   - **Digital Outcomes (DOS)**
   - In the Caribbean: register on **GOJEP** (Jamaica), the **OECS**, **CDB** and **CARICOM IMPACS** supplier lists, plus **UNGM** and **World Bank STEP** notifications
-- **Partnerships.** Large cyber contracts (SOC, CIRT, national frameworks) are won by consortia. Line up:
-  - an established SOC / CSIRT-building firm as JV partner or lead
+- **Delivery model.** TCL delivers with its own team of 6 employees and 5 attached consultants. Line up suppliers so bids can price technology quickly:
   - a tooling reseller (SIEM / case management / EDR) for hardware and licences
-  - a regional delivery partner in the Eastern Caribbean
+  - an in-region hosting provider for interim platforms
 - **Price book.** Publish standard day rates (consultant, senior consultant, principal) and product tiers (Threat Monitor per domain per month) so bids are quick and consistent.
 - **Bid library.** Reusable answers in `procurement/` covering methodology, quality, social value, data protection, security, mobilisation and exit.
 
@@ -114,7 +108,7 @@ Most of it can be fixed in 30–60 days for under £2,000.
 
 | Opportunity | Buyer | Fit | Deadline | Action |
 | --- | --- | --- | --- | --- |
-| **Government CIRT DBOT + National CIRT framework (EOI)** | Government of Saint Lucia (World Bank-funded, CARDTP) | Strong on capability, Caribbean focus and frameworks. Scale and track record need a JV partner. | **8 Jan 2027, 11:59 pm ECT** | **Bid pack drafted:** `procurement/saint-lucia-cirt/`. Find the JV partner this week. |
+| **Government CIRT DBOT + National CIRT framework (EOI)** | Government of Saint Lucia (World Bank-funded, CARDTP) | Strong: TCL bids as a sole firm with its own 11-person team | **8 Jan 2027, 11:59 pm ECT** | **Bid pack drafted:** `procurement/saint-lucia-cirt/`. Map TCL-contracted assignments to the 9 criteria and collect reference letters. |
 | Cyber Security Services 3 DPS | Crown Commercial Service (UK) | Very good: the route to UK public-sector cyber work | Open until 11 Feb 2029 | Apply after Cyber Essentials and the insurance are in place |
 | Automated pen-testing / vulnerability platform | Social Care Wales | Excellent fit for Threat Monitor | Conflicting dates (9 Jan 2027 vs 5 Oct 2026): **check on Sell2Wales** | Check now; if open, bid Threat Monitor plus a partner pen-test |
 | Penetration testing service | The Senedd (Welsh Parliament) | Good if partnered with a CREST pen-test firm | About 15 Jan 2027 (aggregator): **check** | Check eligibility (CREST / CHECK usually required) |

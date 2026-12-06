@@ -4,64 +4,44 @@
 **Submit to:** cardtpslu@gmail.com, **cc** sheralin.monrose@govt.lc, by email only.
 **Method:** QCBS (World Bank). The EOI decides the shortlist. Shortlisted firms then receive the RFP, where key experts, methodology and price are scored.
 
-## Go / no-go
+## Bid basis
 
-| Question | Answer |
-| --- | --- |
-| Can TCL meet criteria 1, 4 and 7 (CSIRT/SOC establishment, DBOT, technology supply) on its own record? | **No, not yet.** A JV is required. |
-| Does a subconsultant's record count? | **No.** Only JV members count for shortlisting. |
-| So what decides go / no-go? | **Securing a JV partner with real CSIRT/SOC build-and-transfer references by about 22 December.** If none is secured, don't submit. Instead, offer TCL as a subconsultant to a firm that is bidding. |
+TCL bids as a **sole firm** with its own team of 6 employees and 5 attached consultants. There is no joint venture.
+
+**Biggest scoring risk:** shortlisting scores assignments **contracted to TCL**. Choose the strongest TCL-contracted references for criteria 1 (CSIRT/SOC establishment), 4 (build-operate-transfer) and 7 (technology supply). Present the team's earlier-employer experience as team expertise.
 
 ## Timeline
 
-| By | Action | Owner |
-| --- | --- | --- |
-| 9 Dec | Shortlist 5 possible partners: firms that have built national or sector CSIRTs or government SOCs. Good places to look: FIRST members' consultancies, past World Bank and IDB CSIRT contract winners (World Bank contract awards search), and Caribbean or Latin American SOC providers. | You |
-| 10 Dec | Email a short partnership note (template below) to each, with the capability statement attached | You |
-| 16 Dec | Calls. Agree the lead (TCL) and work split. Request their references (criteria 1, 2, 4, 6, 7). | You and partner |
-| 22 Dec | **Go / no-go.** Sign the JV letter of intent (Annex B). | Both |
-| 30 Dec | Complete every `[BRACKET]` in `EXPRESSION-OF-INTEREST.md`. Collect certificates and reference letters. | Both |
-| 4 Jan | Final review. Convert to PDF (single file, under 10 MB, named `TCL-JV_EOI_SaintLucia_GovCIRT.pdf`). | You |
-| **5 Jan** | **Submit by email** (template below). Ask for an acknowledgement of receipt. | You |
-| After | Follow up if not acknowledged within 2 working days. Watch for the shortlist and the RFP. Start key-expert CVs now. | You |
+| By | Action |
+| --- | --- |
+| 12 Dec | List every TCL-contracted assignment and map each to criteria 1–9. Pick 2–3 per criterion. |
+| 16 Dec | Ask each reference client for a letter or completion certificate. Allow 2 weeks. |
+| 22 Dec | Fill in the team expertise table and certificates in `EXPRESSION-OF-INTEREST.md` |
+| 30 Dec | Complete every `[BRACKET]`. Gather insurance and certification documents. |
+| 4 Jan | Final review. Convert to PDF (single file, under 10 MB, named `TCL_EOI_SaintLucia_GovCIRT.pdf`). |
+| **5 Jan** | **Submit by email** (template below). Ask for an acknowledgement of receipt. |
+| After | Follow up if not acknowledged within 2 working days. Watch for the shortlist and the RFP. Start key-expert CVs now (team leader, CIRT operations lead, technical architect, threat intelligence lead, governance/legal expert, training lead). |
 
 ## Documents checklist
 
 - [ ] Cover letter, signed by a director (PDF)
-- [ ] Completed EOI with real references for all 9 criteria
-- [ ] Companies House incorporation certificate for TCL. The confirmation statement must be filed first: an overdue warning hurts the due-diligence check.
-- [ ] Partner incorporation certificate
-- [ ] JV letter of intent naming TCL as lead
-- [ ] Capability statements (TCL and partner)
+- [ ] Completed EOI with TCL-contracted references against all 9 criteria
+- [ ] Companies House incorporation certificate and current company record (filings are up to date)
+- [ ] Capability statement
 - [ ] Reference letters or completion certificates for key assignments
+- [ ] Company and individual certificates, and insurance certificates
 - [ ] No CVs (not required at this stage)
 - [ ] Single PDF, sent from `thueman.coke@thuemancokelimited.com`
-
-## Partner outreach email (draft, not sent)
-
-> **Subject:** JV partnership: Saint Lucia Government CIRT DBOT (World Bank, EOI due 8 Jan 2027)
->
-> Dear [Name],
->
-> The Government of Saint Lucia (CARDTP, World Bank-financed) has invited Expressions of Interest for a 12-month Design-Build-Operate-Transfer of a Government CIRT, plus a National CIRT framework. QCBS selection; EOIs are due 8 January 2027.
->
-> Thueman Coke Limited is a UK cybersecurity and technology firm with a Caribbean delivery presence and our own threat-intelligence and attack-surface monitoring platform. We are forming a joint venture to bid. We bring regional relationships, governance and framework work, threat monitoring, and in-country delivery. We are looking for a partner with a track record of establishing and operating CSIRTs or SOCs.
->
-> Under the shortlisting rules only JV members' experience counts, so we propose a JV with TCL as lead and a clear work split. Our capability statement is attached. Could we speak this week?
->
-> Kind regards,
-> Thueman Coke, Director, Thueman Coke Limited
-> thueman.coke@thuemancokelimited.com · +44 7780 388507
 
 ## Submission email (draft, not sent)
 
 > **To:** cardtpslu@gmail.com
 > **Cc:** sheralin.monrose@govt.lc
-> **Subject:** Expression of Interest: DBOT of Government CIRT and National CIRT Framework, Thueman Coke Limited JV
+> **Subject:** Expression of Interest: DBOT of Government CIRT and National CIRT Framework, Thueman Coke Limited
 >
 > Dear Sir/Madam,
 >
-> Please find attached the Expression of Interest of the joint venture of Thueman Coke Limited (lead firm) and [Partner] for the consulting services "Design, Build, Operate and Transfer of a Government Cybersecurity Incident Response Team and development of a National CIRT Institutional and Operational Framework."
+> Please find attached the Expression of Interest of Thueman Coke Limited for the consulting services "Design, Build, Operate and Transfer of a Government Cybersecurity Incident Response Team and development of a National CIRT Institutional and Operational Framework."
 >
 > We would be grateful for confirmation of receipt.
 >
@@ -96,7 +76,7 @@
 | P9 | D9 | Month 11 | 5% |
 | P10 | D10 (transfer) | Month 12 | 20% |
 
-**Cash flow risk:** technology is bought early (D2 to Month 9), but 20% is held back until D10. Plan working capital or supplier credit with the partner.
+**Cash flow risk:** technology is bought early (D2 to Month 9), but 20% is held back until D10. Plan working capital or supplier credit with the technology vendors.
 
 **Service levels:**
 

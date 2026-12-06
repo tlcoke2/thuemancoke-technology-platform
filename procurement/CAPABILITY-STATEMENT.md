@@ -8,6 +8,7 @@
 | **Registration** | England and Wales, company number 14690507, incorporated 27 February 2023 |
 | **Registered office** | 32 Vivian Gardens, Watford, WD19 4PG, United Kingdom |
 | **Presence** | United Kingdom and Kingston, Jamaica |
+| **Team** | 6 employees and 5 attached consultants, with 15+ years of combined cyber intelligence experience across Europe |
 | **SIC** | 62020: Information technology consultancy |
 | **Contact** | Thueman Coke, Director · thueman.coke@thuemancokelimited.com · +44 7780 388507 · +1 876 291 4054 · thuemancokelimited.com |
 | **Identifiers** | DUNS: [apply, free] · VAT: [if registered] |
@@ -31,6 +32,8 @@
 - **Capability transfer by default.** Documentation, training and handover are built into every engagement.
 
 ## Selected experience
+
+The team's experience spans global life sciences and pharmaceuticals (Leica Biosystems; Sanofi, France), the NHS in England, and legal services (Gordon Co Legal Services).
 
 *Replace with 3–5 real projects: client (or sector if confidential), scope, outcome in numbers, year.*
 
