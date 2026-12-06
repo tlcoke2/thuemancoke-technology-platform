@@ -46,6 +46,12 @@ table{width:100%;border-collapse:collapse;min-width:1240px}th,td{text-align:left
 <div class="card"><span>Due next 7 days</span><strong id="due7">0</strong></div>
 </section>
 
+<section class="panel" id="autoPanel">
+<div class="toolbar"><h2>Daily outreach automation</h2><div class="actions"><button class="secondary" id="autoDraftBtn" title="Scan new prospects and draft proposals and follow-ups now; nothing is sent">Run now (drafts)</button><button class="primary hidden" id="autoSendBtn" title="Scan, send proposals and follow-ups now">Run now (send)</button><button class="secondary" id="autoRefresh">Refresh</button></div></div>
+<div id="autoStatus" class="muted">Loading…</div>
+<div id="autoRuns"></div>
+</section>
+
 <section class="panel">
 <h2>Add lead / opportunity</h2>
 <form id="leadForm">
@@ -265,6 +271,7 @@ async function connect(){
     // Safe to run on each login: backend only adds missing starter prospects.
     await api("/api/crm/seed-starter",{method:"POST"});
     await load();
+    loadAutomation();
   }catch(e){msg(e.message,"error","loginMsg");sessionStorage.removeItem("tcl_crm_key");key="";}
 }
 function lock(){
@@ -278,6 +285,27 @@ $("markAccepted").addEventListener("click",async function(){try{await saveCurren
 $("markRejected").addEventListener("click",async function(){try{await saveCurrentProposal("rejected");$("proposalModal").classList.add("hidden");}catch(e){msg(e.message,"error");}});
 $("printProposal").addEventListener("click",printCurrentProposal);
 $("exportBtn").addEventListener("click",exportCsv);
+const MODE_TEXT={off:"Off: nothing runs automatically. Set OUTREACH_AUTOMATION on Railway to draft or send.",draft:"Drafts: each weekday the system scans new prospects and drafts proposals and follow-ups for your approval, then emails you a digest.",send:"Sending: each weekday the system scans new prospects, sends proposals and follow-ups automatically and emails you a digest."};
+async function loadAutomation(){
+  try{
+    const a=await api("/api/crm/automation");
+    $("autoSendBtn").classList.toggle("hidden",a.mode!=="send");
+    $("autoStatus").innerHTML=`<p><strong>Mode:</strong> ${esc(MODE_TEXT[a.mode]||a.mode)}</p>
+      <p><strong>Schedule:</strong> ${a.next_run?`next run ${esc(new Date(a.next_run).toLocaleString())}`:"not scheduled"} · up to ${esc(a.daily_new)} new prospects a day${a.weekdays_only?" on weekdays":""} · follow-ups ${a.follow_ups?"on":"off"} · ${esc(a.sent_last_24h)} of ${esc(a.daily_cap)} emails sent in the last 24 hours</p>
+      <p><strong>Pipeline:</strong> ${esc(a.runway.ready)} prospect(s) ready · ${esc(a.runway.need_email)} need an email address${a.runway.ready<a.daily_new*3?' · <span class="badge">Import more prospects soon</span>':""}${a.digest_configured?"":' · <span class="badge">No digest recipient configured</span>'}</p>`;
+    $("autoRuns").innerHTML=a.runs.length?`<table style="min-width:0"><thead><tr><th>Run</th><th>Mode</th><th>Status</th><th>New</th><th>Follow-ups</th><th>Notes</th></tr></thead><tbody>${a.runs.map(r=>{const rp=r.report||{};const n=rp.new||[],f=rp.follow_ups||[];return `<tr><td>${esc(new Date(r.started_at).toLocaleString())} (${esc(r.trigger)})</td><td>${esc(r.mode)}</td><td>${esc(r.status)}</td><td>${n.map(x=>esc(x.organisation)+" — "+esc(x.status)+(x.grade?" ("+esc(x.grade)+")":"")).join("<br>")||"—"}</td><td>${f.map(x=>esc(x.organisation)+" step "+esc(x.step)+" — "+esc(x.status)).join("<br>")||"—"}</td><td>${(rp.errors||[]).map(esc).join("<br>")}</td></tr>`;}).join("")}</tbody></table>`:"<p class='muted'>No runs yet.</p>";
+  }catch(e){$("autoStatus").textContent=e.message;}
+}
+async function runAutomation(mode){
+  const text=mode==="send"?"Scan new prospects and SEND proposals and due follow-ups now?":"Scan new prospects and draft proposals and follow-ups now? Nothing will be sent.";
+  if(!confirm(text))return;
+  try{await api(`/api/crm/automation/run?mode=${mode}`,{method:"POST"});msg("Run started. Scans take about a minute per prospect; refresh the automation panel to see results.","ok");setTimeout(()=>{loadAutomation();load();},60000);loadAutomation();}
+  catch(e){msg(e.message,"error");}
+}
+$("autoDraftBtn").addEventListener("click",()=>runAutomation("draft"));
+$("autoSendBtn").addEventListener("click",()=>runAutomation("send"));
+$("autoRefresh").addEventListener("click",()=>{loadAutomation();load();});
+
 let emailLead=null;
 async function openEmail(e){
   const id=Number(e.target.closest("tr").dataset.id);
@@ -285,7 +313,7 @@ async function openEmail(e){
   try{
     const d=await api(`/api/crm/leads/${id}/outreach`);
     emailLead=lead;
-    $("emailMeta").textContent=`From ${d.from} · To ${d.to}${d.scan?` · Threat Monitor grade ${d.scan.grade} (${d.scan.score}/100)`:" · No security scan yet"}`;
+    $("emailMeta").textContent=`From ${d.from} · To ${d.to}${d.scan?` · Threat Monitor grade ${d.scan.grade} (${d.scan.score}/100)`:" · No security scan yet"}${d.auto_draft?" · Drafted automatically: review and send":""}`;
     $("emailWarnings").innerHTML=d.warnings.map(w=>`<div class="notice error">${esc(w)}</div>`).join("");
     $("emailSubject").value=d.subject;
     $("emailBody").value=d.body;

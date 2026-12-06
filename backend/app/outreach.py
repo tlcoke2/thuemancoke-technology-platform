@@ -116,6 +116,10 @@ PLAIN = {
 
 def _plain(f: dict) -> str:
     key = f["key"]
+    if key.startswith(("vuln:kev:", "vuln:eol:")):
+        product = key.split(":", 2)[2]
+        return (f"your public website runs {product}, which has vulnerabilities criminals are actively exploiting"
+                if key.startswith("vuln:kev:") else f"your website runs an end-of-life version of {product} that no longer receives security fixes")
     for prefix, text in PLAIN.items():
         if key.startswith(prefix):
             return text
@@ -156,7 +160,12 @@ def build_proposal(lead: SalesLead, scan: ThreatScan | None = None) -> dict:
     lines.append("")
     serious = []
     if scan:
-        serious = [f for f in (scan.findings or []) if f["severity"] in ("critical", "high", "medium") and f["category"] != "lookalike"][:3]
+        serious, seen = [], set()
+        for f in scan.findings or []:
+            if f["severity"] in ("critical", "high", "medium") and f["category"] != "lookalike" and _plain(f) not in seen:
+                seen.add(_plain(f))
+                serious.append(f)
+        serious = serious[:3]
         lines.append(f"Before writing, we ran a free, passive external check on {domain}: the kind of public information any attacker can see, "
                      f"with nothing accessed or tested. It graded {scan.grade} ({scan.score}/100).")
         if serious:
@@ -220,12 +229,17 @@ def _warnings(lead: SalesLead, sent_before: int) -> list[str]:
     return w
 
 
-def deliver(to: str, subject: str, body: str) -> str | None:
-    """Send through Resend (preferred) or SMTP; returns a provider message id when available."""
+def outreach_address() -> str:
+    return re.sub(r"^.*<|>$", "", os.getenv("OUTREACH_FROM") or DEFAULT_FROM).strip()
+
+
+def deliver(to: str, subject: str, body: str, with_copy: bool = True) -> str | None:
+    """Send through Resend (preferred) or SMTP; returns a provider message id when available.
+    with_copy=False skips the BCC copy to the TCL team (used for internal digests)."""
     settings = get_settings()
     sender = os.getenv("OUTREACH_FROM") or DEFAULT_FROM
-    reply_to = os.getenv("OUTREACH_REPLY_TO") or re.sub(r"^.*<|>$", "", sender)
-    bcc = os.getenv("OUTREACH_BCC") or settings.contact_to_email
+    reply_to = os.getenv("OUTREACH_REPLY_TO") or outreach_address()
+    bcc = (os.getenv("OUTREACH_BCC") or settings.contact_to_email) if with_copy else None
     resend_key = os.getenv("RESEND_API_KEY", "")
     if resend_key:
         payload = {"from": sender, "to": [to], "subject": subject, "text": body, "reply_to": reply_to}
@@ -268,13 +282,68 @@ def _lead(db: Session, lead_id: int) -> SalesLead:
     return lead
 
 
+def sent_count(db: Session, lead_id: int) -> int:
+    return db.query(OutreachEmail).filter(OutreachEmail.lead_id == lead_id, OutreachEmail.status == "sent").count()
+
+
+def sent_last_24h(db: Session) -> int:
+    since = datetime.now(timezone.utc) - timedelta(hours=24)
+    return db.query(func.count(OutreachEmail.id)).filter(OutreachEmail.sent_at >= since, OutreachEmail.status == "sent").scalar() or 0
+
+
+def is_opted_out(lead: SalesLead) -> bool:
+    return "opted out" in (lead.notes or "").lower()
+
+
+class OutreachRefused(Exception):
+    def __init__(self, status: int, message: str):
+        super().__init__(message)
+        self.status = status
+
+
+def send_to_lead(db: Session, lead: SalesLead, subject: str, body: str, label: str = "Proposal email") -> OutreachEmail:
+    """Send one email to a lead, log it and advance the lead. Raises OutreachRefused or the delivery error."""
+    if not lead.contact_email:
+        raise OutreachRefused(400, "This lead has no contact email.")
+    if is_opted_out(lead):
+        raise OutreachRefused(409, "This contact has opted out.")
+    if sent_last_24h(db) >= DAILY_CAP:
+        raise OutreachRefused(429, f"Daily outreach limit of {DAILY_CAP} emails reached; this protects the domain's sending reputation.")
+    subject = single_line(subject, 180)
+    record = OutreachEmail(lead_id=lead.id, to_email=lead.contact_email, subject=subject, body=body)
+    try:
+        record.provider_id = deliver(lead.contact_email, subject, body)
+    except Exception as exc:
+        record.status, record.error = "failed", str(exc)[:500]
+        db.add(record)
+        db.commit()
+        raise
+    now = datetime.now(timezone.utc)
+    db.add(record)
+    db.query(OutreachEmail).filter(OutreachEmail.lead_id == lead.id, OutreachEmail.status == "draft").update({"status": "replaced"})
+    step = sent_count(db, lead.id) + 1
+    lead.last_contacted_at = now
+    if lead.stage == "new":
+        lead.stage, lead.probability = "contacted", max(lead.probability or 0, 20)
+    gaps = {1: 3, 2: 4, 3: 7}
+    lead.next_action = (f"Automatic follow-up {step + 1} due." if step < 4 else "Sequence complete: close as no response if there is no reply.")
+    lead.next_action_at = now + timedelta(days=gaps.get(step, 7))
+    lead.notes = ((lead.notes or "") + f"\n[{now:%Y-%m-%d}] {label} sent: {subject}").strip()
+    db.commit()
+    return record
+
+
 @router.get("/{lead_id}/outreach")
 def preview(lead_id: int, db: Session = Depends(get_db)):
     lead = _lead(db, lead_id)
-    sent_before = db.query(OutreachEmail).filter(OutreachEmail.lead_id == lead.id, OutreachEmail.status == "sent").count()
+    sent_before = sent_count(db, lead.id)
     draft = build_proposal(lead, latest_scan(db, lead))
+    saved = (db.query(OutreachEmail).filter(OutreachEmail.lead_id == lead.id, OutreachEmail.status == "draft")
+             .order_by(OutreachEmail.id.desc()).first())
+    if saved:
+        draft = {**draft, "subject": saved.subject, "body": saved.body}
     return {**draft, "to": lead.contact_email, "from": os.getenv("OUTREACH_FROM") or DEFAULT_FROM,
-            "warnings": _warnings(lead, sent_before), "history": [
+            "auto_draft": bool(saved), "warnings": _warnings(lead, sent_before), "history": [
                 {"subject": e.subject, "status": e.status, "sent_at": e.sent_at}
                 for e in db.query(OutreachEmail).filter(OutreachEmail.lead_id == lead.id).order_by(OutreachEmail.id.desc()).limit(5)]}
 
@@ -284,34 +353,89 @@ def send(lead_id: int, payload: SendIn, db: Session = Depends(get_db)):
     lead = _lead(db, lead_id)
     if not payload.confirm:
         raise HTTPException(400, "Confirm the send explicitly.")
-    if not lead.contact_email:
-        raise HTTPException(400, "This lead has no contact email.")
-    notes = (lead.notes or "").lower()
-    if "opted out" in notes:
-        raise HTTPException(409, "This contact has opted out.")
-    since = datetime.now(timezone.utc) - timedelta(hours=24)
-    sent_today = db.query(func.count(OutreachEmail.id)).filter(OutreachEmail.sent_at >= since, OutreachEmail.status == "sent").scalar()
-    if sent_today >= DAILY_CAP:
-        raise HTTPException(429, f"Daily outreach limit of {DAILY_CAP} emails reached; this protects the domain's sending reputation.")
-
-    subject = single_line(payload.subject, 180)
-    record = OutreachEmail(lead_id=lead.id, to_email=lead.contact_email, subject=subject, body=payload.body)
     try:
-        record.provider_id = deliver(lead.contact_email, subject, payload.body)
+        record = send_to_lead(db, lead, payload.subject, payload.body)
+    except OutreachRefused as exc:
+        raise HTTPException(exc.status, str(exc)) from exc
     except Exception as exc:  # noqa: BLE001
-        record.status, record.error = "failed", str(exc)[:500]
-        db.add(record)
-        db.commit()
         public = (NOT_CONFIGURED if isinstance(exc, SendingNotConfigured)
                   else "The email provider rejected the message; check the sender domain is verified and try again.")
         raise HTTPException(502, f"The email could not be sent: {public}") from exc
+    return {"ok": True, "to": lead.contact_email, "provider_id": record.provider_id, "sent_today": sent_last_24h(db), "daily_cap": DAILY_CAP}
+
+
+# ---------------------------------------------------------------------------
+# Replies and bounces (called from the Resend inbound webhook)
+# ---------------------------------------------------------------------------
+
+OPT_OUT = re.compile(r"\b(no,? thanks?|no thank you|unsubscribe|remove me|take me off|stop (emailing|contacting)|not interested|"
+                     r"opt(ed)?[- ]?out|do not (contact|email)|don'?t (contact|email))\b", re.I)
+AUTO_REPLY = re.compile(r"(out of (the )?office|automatic reply|auto[- ]?reply|autoreply|on (annual )?leave|away from (the|my) office)", re.I)
+RESCAN = re.compile(r"\brescan\b", re.I)
+QUOTE_START = re.compile(r"^\s*(>|On .{0,200}wrote:|-{2,}\s*Original Message|From:\s|Sent from my )", re.I | re.M)
+
+
+def new_text(body: str) -> str:
+    """The part of a reply the sender wrote, without the quoted original."""
+    m = QUOTE_START.search(body or "")
+    return (body[:m.start()] if m else (body or ""))[:4000]
+
+
+def find_lead(db: Session, sender: str) -> SalesLead | None:
+    sender = (sender or "").strip().lower()
+    if not sender or "@" not in sender:
+        return None
+    lead = (db.query(SalesLead).filter(func.lower(SalesLead.contact_email) == sender, SalesLead.archived.is_(False))
+            .order_by(SalesLead.id.desc()).first())
+    if lead:
+        return lead
+    domain = sender.split("@", 1)[1]
+    matches = [lead for lead in db.query(SalesLead).filter(SalesLead.archived.is_(False), SalesLead.website.is_not(None)).all()
+               if _host(lead.website) == domain]
+    return matches[0] if len(matches) == 1 else None
+
+
+def record_reply(db: Session, sender: str, subject: str, body: str) -> tuple[str, SalesLead | None]:
+    """Classify a prospect's reply and update the CRM. Returns (kind, lead); kind is
+    opt_out, auto_reply, rescan, reply or unknown (no matching lead)."""
+    lead = find_lead(db, sender)
+    if not lead:
+        return "unknown", None
     now = datetime.now(timezone.utc)
-    db.add(record)
+    text = new_text(body)
+    snippet = single_line(text, 300)
+    if AUTO_REPLY.search(subject or "") or AUTO_REPLY.search(text[:600]):
+        kind = "auto_reply"
+        lead.notes = ((lead.notes or "") + f"\n[{now:%Y-%m-%d}] Automatic reply received: {snippet}").strip()
+    elif OPT_OUT.search(text):
+        kind = "opt_out"
+        lead.stage, lead.probability = "lost", 0
+        lead.next_action, lead.next_action_at = None, None
+        lead.notes = ((lead.notes or "") + f"\n[{now:%Y-%m-%d}] Opted out by reply: {snippet}").strip()
+    else:
+        kind = "rescan" if RESCAN.search(text) else "reply"
+        lead.stage, lead.probability = "follow_up", max(lead.probability or 0, 30)
+        lead.next_action = ("Prospect asked for a fresh security scan: run it and send the report."
+                            if kind == "rescan" else "Prospect replied: respond personally and book the discovery call.")
+        lead.next_action_at = now
+        lead.notes = ((lead.notes or "") + f"\n[{now:%Y-%m-%d}] Reply received: {snippet}").strip()
     lead.last_contacted_at = now
-    if lead.stage == "new":
-        lead.stage, lead.probability = "contacted", max(lead.probability or 0, 20)
-    lead.next_action = "Follow up on the proposal email (sequence step 2)."
-    lead.next_action_at = now + timedelta(days=3)
-    lead.notes = ((lead.notes or "") + f"\n[{now:%Y-%m-%d}] Proposal email sent: {subject}").strip()
+    db.query(OutreachEmail).filter(OutreachEmail.lead_id == lead.id, OutreachEmail.status == "draft").update({"status": "replaced"})
     db.commit()
-    return {"ok": True, "to": lead.contact_email, "provider_id": record.provider_id, "sent_today": sent_today + 1, "daily_cap": DAILY_CAP}
+    return kind, lead
+
+
+def record_bounce(db: Session, address: str, reason: str = "") -> SalesLead | None:
+    address = (address or "").strip().lower()
+    lead = (db.query(SalesLead).filter(func.lower(SalesLead.contact_email) == address).order_by(SalesLead.id.desc()).first()
+            if address else None)
+    if not lead:
+        return None
+    now = datetime.now(timezone.utc)
+    lead.classification = "review"
+    lead.next_action = "The email address bounced: find a working published address."
+    lead.next_action_at = now
+    lead.notes = ((lead.notes or "") + f"\n[{now:%Y-%m-%d}] Email bounced ({single_line(reason, 120) or 'no reason given'}): "
+                  "verify the address before contacting again.").strip()
+    db.commit()
+    return lead

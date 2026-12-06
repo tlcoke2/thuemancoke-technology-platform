@@ -43,6 +43,7 @@ from .threat import models as _threat_models  # noqa: F401 - register Threat Mon
 from .threat.monitor import start_monitor
 from .threat.router import router as threat_router
 from .outreach import router as outreach_router  # noqa: E402 - registers outreach_emails table
+from .automation import router as automation_router, start_automation  # noqa: E402 - registers automation_runs table
 
 settings = get_settings()
 logger = logging.getLogger("thueman-coke-api")
@@ -65,6 +66,7 @@ ensure_crm_columns()
 @asynccontextmanager
 async def lifespan(_app):
     start_monitor(settings.app_env)
+    start_automation()
     yield
 
 
@@ -241,6 +243,7 @@ def require_crm_key(request: Request, x_admin_key: str | None = Header(default=N
 
 app.include_router(threat_router, dependencies=[Depends(require_crm_key)])
 app.include_router(outreach_router, dependencies=[Depends(require_crm_key)])
+app.include_router(automation_router, dependencies=[Depends(require_crm_key)])
 
 
 @app.get("/api/security/scan", dependencies=[Depends(rate_limit("scan", 10, 3600))])

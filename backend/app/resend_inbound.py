@@ -18,6 +18,8 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, Request, Response
 from starlette.concurrency import run_in_threadpool
 
+from . import outreach
+from .db import SessionLocal
 from .settings import get_settings
 
 
@@ -54,11 +56,34 @@ def valid_signature(headers, body, secret, now):
         return False
 
 
-def includes_alias(recipients):
+def outreach_alias():
+    return outreach.outreach_address().casefold()
+
+
+def includes_alias(recipients, aliases=None):
+    aliases = aliases or {ALIAS}
     return isinstance(recipients, list) and any(
-        isinstance(address, str) and parseaddr(address)[1].casefold() == ALIAS
+        isinstance(address, str) and parseaddr(address)[1].casefold() in aliases
         for address in recipients
     )
+
+
+REPLY_LABELS = {"reply": "Prospect reply", "rescan": "Prospect asked for a rescan", "opt_out": "Prospect opted out",
+                "auto_reply": "Automatic reply from prospect", "unknown": "Reply to outreach address"}
+
+
+def record_reply_safely(sender, subject, text):
+    db = SessionLocal()
+    try:
+        kind, lead = outreach.record_reply(db, sender, subject, text)
+        return kind, (f"CRM lead #{lead.id} {lead.organisation}: stage now {lead.stage}." if lead else
+                      "No matching CRM lead was found for this sender.")
+    except Exception:  # noqa: BLE001 - forwarding must still happen
+        db.rollback()
+        logger.warning("Recording outreach reply failed", exc_info=True)
+        return "unknown", "The CRM could not be updated automatically."
+    finally:
+        db.close()
 
 
 def fetch(request, limit, *, stage):
@@ -83,7 +108,9 @@ def forward_message(email_id, api_key, sender, destination):
         MAX_WEBHOOK_BYTES,
         stage="receive_metadata",
     ))
-    if not includes_alias(received.get("to")):
+    to_enquiries = includes_alias(received.get("to"))
+    to_outreach = includes_alias(received.get("to"), {outreach_alias()})
+    if not (to_enquiries or to_outreach):
         return
     link = received["raw"]["download_url"]
     parsed_link = urlsplit(link)
@@ -93,15 +120,20 @@ def forward_message(email_id, api_key, sender, destination):
     message = BytesParser(policy=policy.default).parsebytes(raw)
     body = message.get_body(preferencelist=("plain",))
     original_sender = parseaddr(received.get("from") or "")[1]
-    if original_sender.casefold() in {ALIAS, parseaddr(sender)[1].casefold()}:
+    if original_sender.casefold() in {ALIAS, outreach_alias(), parseaddr(sender)[1].casefold()}:
         return
     preview = body.get_content()[:12000] if body else ""
     subject = " ".join((received.get("subject") or "(no subject)").splitlines())[:240]
+    if to_outreach and not to_enquiries:
+        kind, crm_note = record_reply_safely(original_sender, subject, preview)
+        title, intro, key = f"{REPLY_LABELS[kind]}: {subject}", f"{crm_note}\n", "tcl-outreach-reply"
+    else:
+        title, intro, key = f"Enterprise enquiry: {subject}", "", "tcl-enterprise-forward"
     payload = {
         "from": sender,
         "to": [destination],
-        "subject": f"Enterprise enquiry: {subject}",
-        "text": f"Original sender: {original_sender}\n\n{preview}\n\nThe original message is attached.",
+        "subject": title,
+        "text": f"{intro}Original sender: {original_sender}\n\n{preview}\n\nThe original message is attached.",
         "attachments": [{
             "filename": "original-enquiry.eml",
             "content": base64.b64encode(raw).decode("ascii"),
@@ -115,10 +147,25 @@ def forward_message(email_id, api_key, sender, destination):
         headers={
             **auth,
             "Content-Type": "application/json",
-            "Idempotency-Key": f"tcl-enterprise-forward/{email_id}",
+            "Idempotency-Key": f"{key}/{email_id}",
         },
         method="POST",
     ), MAX_WEBHOOK_BYTES, stage="send_forward")
+
+
+def record_bounces(data):
+    recipients = data.get("to") or []
+    reason = ((data.get("bounce") or {}).get("message") or "") if isinstance(data.get("bounce"), dict) else ""
+    db = SessionLocal()
+    try:
+        for address in recipients if isinstance(recipients, list) else []:
+            if isinstance(address, str):
+                outreach.record_bounce(db, parseaddr(address)[1], reason)
+    except Exception:  # noqa: BLE001
+        db.rollback()
+        logger.warning("Recording bounce failed", exc_info=True)
+    finally:
+        db.close()
 
 
 @router.post("/api/webhooks/resend/inbound", include_in_schema=False)
@@ -135,7 +182,10 @@ async def resend_inbound(request: Request):
         raise HTTPException(401, "Invalid webhook signature")
     try:
         event = json.loads(body)
-        if event["type"] != "email.received" or not includes_alias(event["data"].get("to")):
+        if event["type"] == "email.bounced":
+            await run_in_threadpool(record_bounces, event["data"])
+            return Response(status_code=200)
+        if event["type"] != "email.received" or not includes_alias(event["data"].get("to"), {ALIAS, outreach_alias()}):
             return Response(status_code=200)
         email_id = str(UUID(event["data"]["email_id"]))
     except (AttributeError, KeyError, TypeError, ValueError):

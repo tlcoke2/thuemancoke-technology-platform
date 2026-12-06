@@ -59,6 +59,15 @@ class BuilderTests(unittest.TestCase):
         self.assertIn("1 security items", d["subject"])
         self.assertIn("Kenya Data Protection Act", d["body"])
 
+    def test_vulnerability_bullets_name_product_and_dedupe(self):
+        f = lambda k: {"key": k, "category": "vulnerability", "severity": "high", "title": k}
+        scan = ThreatScan(id=2, grade="D", score=43, status="done",
+                          findings=[f("vuln:kev:WordPress"), f("vuln:kev:PHP"), f("vuln:kev:WordPress")])
+        body = outreach.build_proposal(SalesLead(organisation="Acme", website="acme.example"), scan)["body"]
+        self.assertIn("runs WordPress", body)
+        self.assertIn("runs PHP", body)
+        self.assertEqual(body.count("runs WordPress"), 1)
+
 
 class SendTests(unittest.TestCase):
     def test_preview_send_and_lead_update(self):
