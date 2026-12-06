@@ -2,8 +2,16 @@
 // TCL Threat Monitor dashboard. Everything rendered from scan data is escaped:
 // hostnames, headers and DNS records come from the internet and are untrusted.
 (function () {
-  const API = (window.TCL_SOFTWARE_API || "https://api.thuemancokelimited.com").replace(/\/$/, "");
   const $ = (id) => document.getElementById(id);
+  // No fallback: a staging build must never talk to the production API.
+  if (!window.TCL_SOFTWARE_API) {
+    const m = $("loginMsg");
+    if (m) m.innerHTML = '<div class="notice error">Threat Monitor API configuration unavailable.</div>';
+    const btn = $("connectBtn");
+    if (btn) btn.disabled = true;
+    throw new Error("Threat Monitor API configuration unavailable");
+  }
+  const API = String(window.TCL_SOFTWARE_API).replace(/\/$/, "");
   const SEV = ["critical", "high", "medium", "low", "info"];
   let key = sessionStorage.getItem("tcl_crm_key") || "";
   let current = null;
