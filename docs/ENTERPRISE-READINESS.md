@@ -20,7 +20,7 @@ Most of it can be fixed in 30–60 days for under £2,000.
 | Certifications and assurance | None stated | 🔴 |
 | Proof (case studies, references, team) | Team of 6 employees and 5 consultants with 15+ years of combined cyber intelligence experience (Leica Biosystems, Sanofi France, NHS England, Gordon Co Legal Services). Not yet shown on the site. | 🟡 |
 | Website trust signals | Improved in this branch | 🟡 → 🟢 |
-| Own security posture | Strong. The infostealer hit related to the previous site and is resolved. DMARC is at p=quarantine and CAA records are live (verified 6 Dec 2026). DNSSEC is enabled at Cloudflare; the DS record has been added at the registrar and is waiting for the .com registry. | 🟢 |
+| Own security posture | Strong. The infostealer hit related to the previous site and is resolved. DMARC is at p=quarantine and CAA records are live (verified 6 Dec 2026). MTA-STS (testing mode) and TLS reporting are live (7 Dec 2026). DNSSEC is signed at Cloudflare, but the DS record hasn't reached the .com registry yet. | 🟢 |
 | Sales engine (CRM, outreach, automation) | Strong | 🟢 |
 | Products (Threat Monitor, TEC EPR, Security Lab) | Strong differentiator | 🟢 |
 | Public-sector bid readiness | Not yet (no frameworks, policies pack, or capability statement) | 🔴 |
@@ -33,7 +33,10 @@ Most of it can be fixed in 30–60 days for under £2,000.
 2. **Domain email and DNS security: fixed on 6 December 2026.** A security firm with spoofable email fails the buyer's first check, so these were applied in Cloudflare and checked on the live DNS:
    - **DMARC: done.** Moved from `p=none` to `p=quarantine`, keeping the Cloudflare DMARC reporting address. **Next step:** move to `p=reject` around 20 December 2026 if the reports show no genuine mail failing.
    - **CAA: done.** Only Let's Encrypt, Google Trust Services, Sectigo/Comodo, DigiCert and SSL.com may issue certificates, with incident reports going to `enquiries@thuemancokelimited.com`.
-   - **DNSSEC: enabled, pending the registry.** Cloudflare is signing the zone, and the DS record has been added at the registrar (Launchpad.com / HostGator). It takes effect once the .com registry publishes it. If it hasn't appeared within 24 hours, ask HostGator support to push it through.
+   - **DNSSEC: enabled, pending the registry.** Cloudflare is signing the zone, and the DS record has been added at the registrar (Launchpad.com / HostGator). It hadn't reached the .com registry after 6 hours, so it is on hold. To finish it, either ask HostGator support to submit the DS record to Verisign, or move the domain to Cloudflare Registrar, where DNSSEC is one click. In the meantime, MTA-STS, CAA and HSTS cover the main risks DNSSEC addresses.
+   - **MTA-STS and TLS reporting: done on 7 December 2026, in testing mode.** The policy is served at `https://mta-sts.thuemancokelimited.com/.well-known/mta-sts.txt` from the [tlcoke2/thuemancoke-mta-sts](https://github.com/tlcoke2/thuemancoke-mta-sts) repository. Daily TLS reports go to `enquiries@thuemancokelimited.com`. **Next step:** around 14 December 2026, if the reports show no failures, change `mode: testing` to `mode: enforce` and update the `id` in the `_mta-sts` TXT record.
+   - **HSTS: strengthen.** It is currently 180 days, without subdomains or preload. In Cloudflare, set it to 12 months, turn on include subdomains and preload, then submit the domain at hstspreload.org.
+   - **Registrar account:** 2FA is on, and the old portal DNS records are gone.
 3. **Infostealer finding: resolved.** The leaked credentials for `portal.thuemancokelimited.com` and the WordPress admin belonged to the previous site setup. All credentials and security settings have since been changed. Keep a short written record of this, because tenders ask, "Have you had a security incident in the last 3 years?"
 4. **Use the company email publicly.** Done in this branch: the site now shows `enquiries@thuemancokelimited.com` instead of the Hotmail address. Also send all tender correspondence from `thueman.coke@thuemancokelimited.com`.
 
