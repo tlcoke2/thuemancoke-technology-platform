@@ -192,7 +192,7 @@ function Showcase() {
         <details className="showcase-transcript"><summary>Read the video transcript</summary>
           <p>Thueman Coke Limited turns ideas into working technology: software, websites and connected business systems. Our illustrated process moves through discovery, design, build and verification. TEC EPR connects clinic workflows with installation and licensing. Our website examples include Healthy Concept Medical Centre and Gordon &amp; Co Legal Services. We build custom software, websites and client portals for businesses across the UK, Europe, USA and Caribbean. Start your project at www.thuemancokelimited.com.</p>
         </details>
-        <div className="showcase-actions"><a className="btn" href="#contact">Let’s build your website or software <ArrowRight size={18} /></a><a className="showcase-software" href="./software.html">Explore TEC EPR <ArrowRight size={18} /></a><a className="btn security-portal-link" href="https://clients.thuemancokelimited.com/">Sign in / Sign up — Security Portal</a></div>
+        <div className="showcase-actions"><a className="btn" href="#contact">Let’s build your website or software <ArrowRight size={18} /></a><a className="showcase-software" href="./software.html">Explore TEC EPR <ArrowRight size={18} /></a></div>
       </div>
     </section>
   );

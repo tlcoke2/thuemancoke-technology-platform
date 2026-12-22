@@ -344,8 +344,6 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .showcase-transcript summary { cursor:pointer; font-weight:800; }
 .showcase-transcript p { max-width:85ch; margin:16px 0 0; color:#496276; }
 .showcase-actions { display:flex; flex-wrap:wrap; align-items:center; gap:26px; margin-top:30px; }
-.btn.security-portal-link { padding:12px 22px; background:#0f172a; color:#fff; border-radius:8px; font:600 15px system-ui; text-decoration:none; text-align:center; box-shadow:none; }
-.btn.security-portal-link:hover { background:#1e293b; }
 .showcase-project a:focus-visible,.showcase-transcript summary:focus-visible,.showcase-software:focus-visible { outline:3px solid #087da8; outline-offset:5px; }
 @media(max-width:720px) { .showcase-projects{grid-template-columns:1fr}.showcase-film{border-radius:14px}.showcase-film figcaption{padding:14px 16px}.showcase-project a>div{padding:22px}.showcase-actions .btn{width:100%;justify-content:center} }
 
