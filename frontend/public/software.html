@@ -30,6 +30,10 @@
     .hero-actions { display:flex; gap:13px; flex-wrap:wrap; margin-top:29px; }
     .button { display:inline-flex; justify-content:center; align-items:center; border:1px solid #0693b6; border-radius:9px; padding:13px 21px; font-size:.98rem; font-weight:750; background:#10b2c7; color:#052b3d; text-decoration:none; cursor:pointer; }
     .button.secondary { background:transparent; color:#fff; border-color:#638da1; }
+    .button.security-portal-link { padding:12px 22px; background:#0f172a; color:#fff; border-color:#0f172a; border-radius:8px; font:600 15px system-ui; text-align:center; }
+    .button.security-portal-link:hover { background:#1e293b; }
+    .security-portal-card { margin-top:28px; }
+    .security-portal-card h2 { margin:0 0 16px; color:#0b344b; font-size:1.4rem; }
     .button:disabled { opacity:.58; cursor:not-allowed; }
     .section { padding:70px 0; }
     .section h2 { font-size:clamp(1.8rem,3vw,2.7rem); color:#0b2c40; letter-spacing:-.035em; margin-top:0; }
@@ -86,6 +90,12 @@
           <article class="card"><span class="badge">Controlled distribution</span><h3>Security & support</h3><ul><li>Authenticated role-based permissions</li><li>Signed release verification and licensing</li><li>Onboarding and recovery procedures</li></ul></article>
         </div>
         <p class="muted">Release 1.0.1 · Published availability is subject to customer eligibility, commercial agreement and verified distribution. Approved customers use the secure customer portal for private downloads. Demo licences and outright purchases use private requests; no licence is issued simply by registering. Managed SaaS, high availability, specific device interfaces and regulatory certifications are not implied.</p>
+      </div>
+    </section>
+    <section class="wrap" id="security-portal" aria-labelledby="security-portal-title">
+      <div class="card security-portal-card">
+        <h2 id="security-portal-title">Security Portal</h2>
+        <a class="button security-portal-link" href="https://clients.thuemancokelimited.com/">Sign in / Sign up — Security Portal</a>
       </div>
     </section>
     <section class="section" id="pricing" aria-labelledby="pricing-title">
